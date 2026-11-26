@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { API_URL } from '../lib/api';
+import { supabase } from '../lib/supabase';
 import { Phone, Calendar, Clock, Stethoscope, CheckCircle, ArrowLeft, Search } from 'lucide-react';
 
 const HOURS = [
@@ -35,15 +36,39 @@ export default function PatientPortal() {
     }
     setLoading(true);
     try {
-      const [patientRes, treatmentsRes] = await Promise.all([
-        axios.get(`${API_URL}/patients/by-phone/${cleaned}`),
-        axios.get(`${API_URL}/treatments`)
+      const last10 = cleaned.slice(-10);
+      const [{ data: allPatients, error: pErr }, { data: trList, error: tErr }] = await Promise.all([
+        supabase.from('patients').select('*').ilike('phone', `%${last10}%`),
+        supabase.from('treatments').select('*').order('name', { ascending: true })
       ]);
-      setPatient(patientRes.data);
-      setTreatments(treatmentsRes.data);
+
+      let matchedPatient = (allPatients || []).find(p => (p.phone || '').replace(/\D/g, '').slice(-10) === last10) || null;
+      let resolvedTreatments = trList || [];
+
+      if ((pErr || !matchedPatient) && !allPatients) {
+        const [patientRes, treatmentsRes] = await Promise.all([
+          axios.get(`${API_URL}/patients/by-phone/${cleaned}`),
+          axios.get(`${API_URL}/treatments`)
+        ]);
+        matchedPatient = patientRes.data;
+        resolvedTreatments = treatmentsRes.data || [];
+      }
+
+      if (!matchedPatient || tErr) {
+        throw new Error('Not found');
+      }
+
+      const { data: pSessions } = await supabase
+        .from('sessions')
+        .select('id, status')
+        .eq('patient_id', matchedPatient.id);
+      const completed = (pSessions || []).filter(s => s.status === 'tamamlandi').length;
+
+      setPatient({ ...matchedPatient, completed_sessions: completed });
+      setTreatments(resolvedTreatments);
       setStep('form');
     } catch {
-      setError('Bu telefon numarasına kayıtlı hasta bulunamadı. Lütfen kliniğinizle iletişime geçin.');
+      setError('Bu telefon numarasına kayıtlı danışan bulunamadı. Lütfen işletmenizle iletişime geçin.');
     } finally {
       setLoading(false);
     }
@@ -58,13 +83,18 @@ export default function PatientPortal() {
     setError('');
     setSubmitting(true);
     try {
-      await axios.post(`${API_URL}/session-requests`, {
+      const reqPayload = {
         patient_id: patient.id,
         treatment_id: form.treatment_id,
         requested_date: form.requested_date,
         requested_time: form.requested_time,
-        notes: form.notes
-      });
+        notes: form.notes,
+        status: 'bekliyor'
+      };
+      const { error: insErr } = await supabase.from('session_requests').insert([reqPayload]);
+      if (insErr) {
+        await axios.post(`${API_URL}/session-requests`, reqPayload);
+      }
       setStep('success');
     } catch (err) {
       setError(err.response?.data?.error || 'Talep oluşturulurken hata oluştu. Lütfen tekrar deneyin.');

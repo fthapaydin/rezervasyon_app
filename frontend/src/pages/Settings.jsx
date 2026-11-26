@@ -272,6 +272,14 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         working_days: fullSchedule
       };
 
+      if (clinic?.is_demo_sandbox) {
+        onClinicUpdated({ ...clinic, ...payload });
+        setSavedSuccess(true);
+        toast.info('Canlı Demo görünümü güncellendi. Kalıcı ayarlar için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+        setTimeout(() => setSavedSuccess(false), 3000);
+        return;
+      }
+
       const { data, error } = await supabase
         .from('clinics')
         .update(payload)

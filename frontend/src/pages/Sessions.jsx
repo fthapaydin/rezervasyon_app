@@ -335,6 +335,11 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
     setSubmitting(true);
     try {
+      if (clinic?.is_demo_sandbox) {
+        toast.info('Canlı Demo modundasınız. Kendi takviminizi oluşturmak için üst bardan 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+        setModalMode(null);
+        return;
+      }
       const payload = {
         patient_id: formData.patient_id,
         treatment_id: formData.treatment_id,
@@ -426,6 +431,11 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
     setSubmitting(true);
     try {
+      if (clinic?.is_demo_sandbox) {
+        toast.info('Canlı Demo modundasınız. Kendi takviminizi oluşturmak için üst bardan 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+        setModalMode(null);
+        return;
+      }
       const payload = {
         patient_id: formData.patient_id,
         treatment_id: formData.treatment_id,
@@ -485,6 +495,11 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     }
     setSubmitting(true);
     try { 
+      if (clinic?.is_demo_sandbox) {
+        toast.info('Canlı Demo modundasınız. Tekrarlayan seans paketi planlamak için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+        setModalMode(null);
+        return;
+      }
       const rows = [];
       let cur = new Date(recurData.start_date + 'T00:00:00');
       const count = parseInt(recurData.repeat_count, 10) || 8;

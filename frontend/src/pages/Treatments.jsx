@@ -32,6 +32,11 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) return;
+    if (clinic?.is_demo_sandbox) {
+      toast.info('Canlı Demo modundasınız. Kendi hizmetlerinizi kaydetmek için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+      setShowForm(false);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -140,6 +145,11 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
 
   const confirmDelete = async () => {
     if (!itemToDelete) return;
+    if (clinic?.is_demo_sandbox) {
+      toast.info('Canlı Demo modunda örnek hizmetler silinemez.', 'Demo Önizleme');
+      setShowDeleteModal(false);
+      return;
+    }
     setDeleting(true);
     try {
       const { error } = await supabase

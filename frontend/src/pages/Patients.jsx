@@ -604,6 +604,10 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
   }, [id]);
 
   const handleSaveClinicalNotes = async () => {
+    if (clinic?.is_demo_sandbox) {
+      toast.info('Canlı Demo modundasınız. Ölçümleri kalıcı kaydetmek için 30 saniyede kendi ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+      return;
+    }
     setSavingClinical(true);
     try {
       const clinicalPayload = JSON.stringify(clinicalState);
@@ -622,6 +626,11 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
+    if (clinic?.is_demo_sandbox) {
+      toast.info('Canlı Demo modundasınız. Kendi kayıtlarınızı düzenlemek için 30 saniyede ücretsiz hesap açabilirsiniz.', 'Demo Önizleme');
+      setShowEditModal(false);
+      return;
+    }
     const cleanedPhone = editData.phone.replace(/\D/g, '');
     if (cleanedPhone.length < 10 || cleanedPhone.length > 11) {
       toast.warning('Lütfen geçerli bir telefon numarası giriniz (Örn: 05XXXXXXXXX).', 'Geçersiz Telefon');
@@ -651,13 +660,16 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
         total_sessions: parseInt(editData.total_sessions, 10) || 10,
         notes: editData.notes
       };
-      await axios.put(`${API_URL}/patients/${id}`, payload);
+      const { error: supaErr } = await supabase.from('patients').update(payload).eq('id', id);
+      if (supaErr) {
+        await axios.put(`${API_URL}/patients/${id}`, payload);
+      }
       toast.success(`${sector.clientSingular} bilgileri güncellendi.`, 'Başarılı');
       setShowEditModal(false);
       fetchPatientDetail();
       refresh();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Güncelleme sırasında hata oluştu.', 'Hata');
+      toast.error(err.response?.data?.error || err.message || 'Güncelleme sırasında hata oluştu.', 'Hata');
     } finally {
       setSubmitting(false);
     }
@@ -665,15 +677,26 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
   const handleDeletePatient = async () => {
     if (!patient) return;
+    if (clinic?.is_demo_sandbox) {
+      toast.info('Canlı Demo modunda örnek veriler silinemez. Kendi hesabınızı 30 saniyede ücretsiz açabilirsiniz.', 'Demo Önizleme');
+      setShowDeleteModal(false);
+      return;
+    }
     setDeleting(true);
     try {
-      await axios.delete(`${API_URL}/patients/${id}`);
+      await supabase.from('payments').delete().eq('patient_id', id);
+      await supabase.from('session_requests').delete().eq('patient_id', id);
+      await supabase.from('sessions').delete().eq('patient_id', id);
+      const { error: delErr } = await supabase.from('patients').delete().eq('id', id);
+      if (delErr) {
+        await axios.delete(`${API_URL}/patients/${id}`);
+      }
       toast.success(`"${patient.full_name}" ve tüm geçmiş kayıtları silindi.`, `${sector.clientSingular} Silindi`);
       setShowDeleteModal(false);
       refresh();
       onBack();
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Silme işlemi sırasında hata oluştu.', 'Silme Başarısız');
+      toast.error(err.response?.data?.error || err.message || 'Silme işlemi sırasında hata oluştu.', 'Silme Başarısız');
       setDeleting(false);
     }
   };

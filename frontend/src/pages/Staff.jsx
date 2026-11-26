@@ -130,6 +130,11 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.full_name.trim()) return;
+    if (clinic?.is_demo_sandbox) {
+      toast.info('Canlı Demo modundasınız. Kendi ekibinizi eklemek için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+      setShowModal(false);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -240,6 +245,11 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
 
   const confirmDelete = async () => {
     if (!staffToDelete) return;
+    if (clinic?.is_demo_sandbox) {
+      toast.info('Canlı Demo modunda örnek personel silinemez.', 'Demo Önizleme');
+      setShowDeleteModal(false);
+      return;
+    }
     setDeleting(true);
     try {
       const { error } = await supabase.from('staff').delete().eq('id', staffToDelete.id);

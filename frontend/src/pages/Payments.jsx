@@ -125,6 +125,11 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
       toast.warning('Lütfen geçerli bir ödeme tutarı girin.');
       return;
     }
+    if (clinic?.is_demo_sandbox) {
+      toast.info('Canlı Demo modundasınız. Kendi tahsilatlarınızı kaydetmek için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+      setShowForm(false);
+      return;
+    }
 
     setSubmitting(true);
     try {
