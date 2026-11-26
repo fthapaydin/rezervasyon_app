@@ -11,9 +11,11 @@ import {
 
 import { getStaffPassword, getStaffAllowedTabs } from '../lib/rbacUtils';
 import { saveNewDemoRequest } from '../lib/demoRequestsUtils';
-import { getMarketingSectorKey, setMarketingSectorKey, SECTOR_LIST, SECTOR_PRESETS } from '../lib/sectorUtils';
+import { getMarketingSectorKey, setMarketingSectorKey, SECTOR_LIST, HEALTH_SECTOR_LIST, EXTRA_SECTOR_LIST, SECTOR_PRESETS } from '../lib/sectorUtils';
+import { registerSelfServeClinic } from '../lib/tenantIsolation';
+import { buildSectorDemoDataset } from '../lib/demoSandboxData';
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, initialOpenSignup = false }) {
   // Landing / Giriş sayfası her zaman tertemiz aydınlık modda açılır (dark mode zorlamasını kaldırır)
   useEffect(() => {
     document.documentElement.classList.remove('dark');
@@ -27,10 +29,31 @@ export default function Login({ onLogin }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [showSignupModal, setShowSignupModal] = useState(Boolean(initialOpenSignup));
   const [activeSector, setActiveSector] = useState(() => {
     const key = getMarketingSectorKey();
     return SECTOR_PRESETS[key] || SECTOR_PRESETS.fizyoterapi;
   });
+
+  // 30 Saniyede Ücretsiz Hesap Aç (Self-Serve Onboarding) State
+  const [signupForm, setSignupForm] = useState(() => ({
+    sector_type: getMarketingSectorKey(),
+    clinic_name: '',
+    owner_name: '',
+    phone: '',
+    email: '',
+    city: 'İstanbul',
+    password: ''
+  }));
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const [signupSubmitting, setSignupSubmitting] = useState(false);
+  const [signupError, setSignupError] = useState('');
+
+  useEffect(() => {
+    if (initialOpenSignup) {
+      setShowSignupModal(true);
+    }
+  }, [initialOpenSignup]);
 
   // Demo & İletişim Form State
   const [demoForm, setDemoForm] = useState({
@@ -52,15 +75,57 @@ export default function Login({ onLogin }) {
     }
   };
 
-  const handleSelectPlan = (planKey) => {
-    setDemoForm(prev => ({ ...prev, plan: planKey }));
-    scrollToSection('contact-section');
+  const openInstantSignup = (preferredSectorId = null) => {
+    const secId = preferredSectorId || activeSector.id || 'fizyoterapi';
+    setSignupForm(prev => ({ ...prev, sector_type: secId }));
+    setSignupError('');
+    setShowSignupModal(true);
   };
 
-  const triggerDemoLogin = async () => {
-    setEmail('demo@fizyotim.com');
-    setPassword('demo123');
-    await handleLoginWithCredentials('demo@fizyotim.com', 'demo123');
+  const handleSelectPlan = () => {
+    openInstantSignup(activeSector.id);
+  };
+
+  // Kayıt olmadan tek tıkla seçili sektöre ait DOLU canlı paneli açar
+  const triggerDemoLogin = () => {
+    const demoData = buildSectorDemoDataset(activeSector.id || 'fizyoterapi');
+    const demoOwner = {
+      is_owner: true,
+      role: 'admin',
+      full_name: demoData.clinic.owner_name,
+      email: demoData.clinic.email,
+      clinic_id: demoData.clinic.id,
+      allowed_tabs: ['dashboard', 'requests', 'sessions', 'patients', 'treatments', 'staff', 'payments', 'reports', 'settings']
+    };
+    localStorage.setItem('fizyo_clinic', JSON.stringify(demoData.clinic));
+    localStorage.setItem('fizyo_active_user', JSON.stringify(demoOwner));
+    onLogin(demoData.clinic);
+  };
+
+  const handleSelfServeSignupSubmit = async (e) => {
+    e.preventDefault();
+    setSignupError('');
+    setSignupSubmitting(true);
+    try {
+      const createdClinic = await registerSelfServeClinic(signupForm);
+      const activeUser = {
+        is_owner: true,
+        role: 'admin',
+        full_name: createdClinic.owner_name || signupForm.owner_name,
+        email: createdClinic.email,
+        clinic_id: createdClinic.id,
+        allowed_tabs: ['dashboard', 'requests', 'sessions', 'patients', 'treatments', 'staff', 'payments', 'reports', 'settings']
+      };
+      setMarketingSectorKey(signupForm.sector_type);
+      localStorage.setItem('fizyo_clinic', JSON.stringify(createdClinic));
+      localStorage.setItem('fizyo_active_user', JSON.stringify(activeUser));
+      setShowSignupModal(false);
+      onLogin(createdClinic);
+    } catch (err) {
+      setSignupError(err.message || 'Hesap oluşturulurken bir sorun oluştu. Lütfen tekrar deneyin.');
+    } finally {
+      setSignupSubmitting(false);
+    }
   };
 
   const handleLoginWithCredentials = async (loginEmail, loginPass) => {
@@ -216,17 +281,17 @@ export default function Login({ onLogin }) {
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
           
-          {/* Logo & Brand */}
+          {/* Logo & Brand (Modüler Sektör Markası) */}
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black shrink-0 tracking-tighter">
-              FT
+              {activeSector.brandName ? activeSector.icon : 'FT'}
             </div>
             <div>
               <span className="text-[17px] sm:text-[18px] font-bold tracking-tight block leading-tight text-slate-900">
-                Fizyotim
+                {activeSector.brandName || 'Fizyotim'}
               </span>
               <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 uppercase tracking-wider block">
-                Klinik Yönetim Sistemi
+                {activeSector.businessSystemTitle || 'Klinik Yönetim Sistemi'}
               </span>
             </div>
           </div>
@@ -260,22 +325,30 @@ export default function Login({ onLogin }) {
           </nav>
 
           {/* Action CTAs */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <a
-              href="https://randevu.fizyotim.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[12px] font-medium transition-colors"
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={triggerDemoLogin}
+              className="hidden md:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[12px] font-bold transition-colors cursor-pointer"
             >
-              <span>randevu.fizyotim.com</span>
-              <ExternalLink size={12} className="text-slate-400" />
-            </a>
+              <Sparkles size={13} className="text-emerald-600" />
+              <span>Canlı Paneli İncele</span>
+            </button>
 
             <button
+              type="button"
               onClick={() => setShowLoginModal(true)}
+              className="h-9 px-3.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 rounded-lg text-[12px] sm:text-[13px] font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              Giriş Yap
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openInstantSignup(activeSector.id)}
               className="h-9 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[12px] sm:text-[13px] font-semibold transition-colors cursor-pointer shrink-0"
             >
-              Klinik Girişi
+              Ücretsiz Hesap Aç
             </button>
           </div>
         </div>
@@ -323,29 +396,33 @@ export default function Login({ onLogin }) {
               {activeSector.marketing.heroDesc}
             </p>
 
-            {/* Action Buttons */}
+            {/* Action Buttons: 30 Sn Hesap Aç + Şifresiz Canlı Paneli İncele */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-8">
               <button
-                onClick={() => scrollToSection('contact-section')}
-                className="w-full sm:w-auto h-11 px-7 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[13px] sm:text-[14px] transition-colors cursor-pointer"
+                type="button"
+                onClick={() => openInstantSignup(activeSector.id)}
+                className="w-full sm:w-auto h-12 px-7 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[14px] transition-all cursor-pointer shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2"
               >
-                14 Gün Ücretsiz Başla
+                <span>30 Saniyede Ücretsiz Hesap Aç</span>
+                <ArrowRight size={15} />
               </button>
 
               <button
-                onClick={() => setShowLoginModal(true)}
-                className="w-full sm:w-auto h-11 px-6 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold text-[13px] transition-colors cursor-pointer"
+                type="button"
+                onClick={triggerDemoLogin}
+                className="w-full sm:w-auto h-12 px-7 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[14px] transition-all cursor-pointer shadow-md flex items-center justify-center gap-2"
               >
-                Klinik Girişi
+                <Sparkles size={15} className="text-emerald-400" />
+                <span>Şifresiz Canlı Paneli İncele</span>
               </button>
 
               <a
-                href="https://randevu.fizyotim.com/"
+                href={`https://randevu.fizyotim.com/${activeSector.id !== 'fizyoterapi' ? `?sektor=${activeSector.id}` : ''}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto h-11 px-6 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-medium text-[13px] flex items-center justify-center gap-1.5 transition-colors"
+                className="w-full sm:w-auto h-12 px-5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-[13px] flex items-center justify-center gap-1.5 transition-colors"
               >
-                <span>Hasta Portalı (Canlı Demo)</span>
+                <span>{activeSector.clientSingular} Randevu Ekranı</span>
                 <ExternalLink size={13} className="text-slate-400" />
               </a>
             </div>
@@ -723,9 +800,11 @@ export default function Login({ onLogin }) {
                   Dilediğiniz an iptal edebileceğiniz, tek bir kliniğin tüm randevu, hasta ve kasa yönetimini eksiksiz karşılayan başlangıç paketi.
                 </p>
                 
-                <div className="flex items-baseline gap-1.5 mb-6 pb-6 border-b border-slate-100">
+                <div className="flex items-baseline gap-2 mb-6 pb-6 border-b border-slate-100">
                   <span className="text-4xl font-black text-slate-900">₺250</span>
-                  <span className="text-slate-500 font-medium text-sm">/ ay + KDV</span>
+                  <span className="text-slate-500 font-medium text-sm">/ ay</span>
+                  <span className="text-sm line-through text-slate-400 ml-1 font-mono">₺750</span>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Kurucu Üye Fiyatı</span>
                 </div>
 
                 <div className="space-y-3.5 mb-8">
@@ -807,7 +886,7 @@ export default function Login({ onLogin }) {
                 
                 <div className="flex items-baseline gap-2 mb-1 pb-1">
                   <span className="text-4xl font-black text-white tracking-tight">₺2.000</span>
-                  <span className="text-slate-400 font-normal text-sm">/ yıl + KDV</span>
+                  <span className="text-slate-400 font-normal text-sm">/ yıl</span>
                   <span className="text-sm line-through text-slate-500 ml-1 font-mono">₺3.000</span>
                 </div>
                 
@@ -914,29 +993,37 @@ export default function Login({ onLogin }) {
             {/* Sol Kolon: Doğrudan İletişim Kartları & 3 Adım */}
             <div className="lg:col-span-5 space-y-4">
               
-              {/* WhatsApp Kartı */}
-              <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-2xs hover:border-slate-300 transition-all">
+              {/* Hızlı Hesap Açma & Canlı Demo Kartı */}
+              <div className="p-6 rounded-2xl bg-slate-900 text-white border border-slate-800 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                    Canlı Destek Aktif
+                  <span className="text-[11px] font-bold text-emerald-400 bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Anında Otomatik Kurulum
                   </span>
-                  <span className="text-[11px] text-slate-400 font-mono">Yanıt: ~5 dk</span>
+                  <span className="text-[11px] text-slate-400 font-mono">30 Saniye</span>
                 </div>
-                <h4 className="font-bold text-slate-900 text-[15px] mb-1">WhatsApp Hızlı Demo Hattı</h4>
-                <p className="text-slate-500 text-[12px] leading-relaxed mb-4">
-                  Form doldurmak istemiyorsanız doğrudan uzmanımızla WhatsApp üzerinden görüşüp anında klinik hesabınızı açtırabilirsiniz.
+                <h4 className="font-bold text-white text-[15px] mb-1">Kimseyi Beklemeden Hesabınızı Şimdi Açın</h4>
+                <p className="text-slate-300 text-[12px] leading-relaxed mb-4">
+                  Telefon veya onay beklemenize gerek yok. Sektörünüzü ve işletme adınızı seçin; 5 temel hizmetiniz hazır olarak 14 günlük deneme panelinize anında girin.
                 </p>
-                <a
-                  href="https://wa.me/905321350616?text=Merhaba,%20Fizyotim%20klinik%20y%C3%B6netim%20sistemi%20hakk%C4%B1nda%20demo%20ve%20bilgi%20almak%20istiyorum."
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-semibold transition-colors shadow-2xs"
-                >
-                  <MessageSquare size={14} />
-                  <span>WhatsApp'tan Anında Yazın</span>
-                  <ArrowRight size={13} className="text-slate-400" />
-                </a>
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => openInstantSignup(activeSector.id)}
+                    className="inline-flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[13px] font-bold transition-colors cursor-pointer"
+                  >
+                    <span>30 Saniyede Ücretsiz Hesap Aç</span>
+                    <ArrowRight size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={triggerDemoLogin}
+                    className="inline-flex items-center justify-center gap-2 w-full h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[12px] font-semibold transition-colors cursor-pointer"
+                  >
+                    <Sparkles size={13} className="text-emerald-400" />
+                    <span>Önce Şifresiz Canlı Paneli İncele</span>
+                  </button>
+                </div>
               </div>
 
               {/* Kurumsal E-posta Kartı */}
@@ -1269,12 +1356,12 @@ export default function Login({ onLogin }) {
                 </li>
                 <li>
                   <a 
-                    href="https://fizyo-booking.vercel.app" 
+                    href="https://randevu.fizyotim.com" 
                     target="_blank" 
                     rel="noreferrer" 
                     className="hover:text-white transition-colors inline-flex items-center gap-1"
                   >
-                    <span>Online Hasta Randevu Sayfası</span>
+                    <span>Online Randevu Portalı</span>
                     <ExternalLink size={11} className="text-slate-400" />
                   </a>
                 </li>
@@ -1334,11 +1421,6 @@ export default function Login({ onLogin }) {
 
             <div className="flex items-center gap-3">
               <span>Powered by <strong className="text-slate-300">FatalSoft</strong></span>
-              <span className="text-slate-700">|</span>
-              <a href="/superadmin" className="text-slate-400 hover:text-emerald-400 flex items-center gap-1 transition-colors">
-                <ShieldCheck size={12} />
-                <span>Superadmin</span>
-              </a>
             </div>
           </div>
         </div>
@@ -1423,24 +1505,230 @@ export default function Login({ onLogin }) {
               </button>
             </form>
 
-            <div className="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2">
+            <div className="mt-5 pt-4 border-t border-slate-100 space-y-2.5">
               <button
                 type="button"
-                onClick={triggerDemoLogin}
-                disabled={loading}
-                className="flex-1 h-9 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-[12px] font-medium transition-colors cursor-pointer"
+                onClick={() => {
+                  setShowLoginModal(false);
+                  openInstantSignup(activeSector.id);
+                }}
+                className="w-full h-10 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[12px] font-bold transition-colors cursor-pointer"
               >
-                Demo Klinik Girişi
+                Hesabınız Yok Mu? 30 Saniyede Ücretsiz Açın
               </button>
-              <a
-                href="/superadmin"
-                className="h-9 px-3 rounded-lg bg-slate-900 hover:bg-emerald-600 text-white text-[11px] font-semibold flex items-center gap-1 transition"
-                title="Superadmin Yönetim Paneli"
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLoginModal(false);
+                  triggerDemoLogin();
+                }}
+                disabled={loading}
+                className="w-full h-9 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-[12px] font-medium transition-colors cursor-pointer"
               >
-                <ShieldCheck size={13} /> Admin
-              </a>
+                Şifresiz Canlı Paneli İncele
+              </button>
             </div>
 
+          </div>
+        </div>
+      )}
+
+      {/* ─── 9. 30 SANİYEDE ÜCRETSİZ HESAP AÇ (SELF-SERVE ONBOARDING MODALI) ─── */}
+      {showSignupModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-slate-900/65 backdrop-blur-xs transition-opacity"
+            onClick={() => !signupSubmitting && setShowSignupModal(false)}
+          />
+
+          <div className="relative bg-white rounded-2xl shadow-2xl max-w-xl w-full p-6 sm:p-8 z-10 border border-slate-200 my-8">
+            <button
+              type="button"
+              onClick={() => !signupSubmitting && setShowSignupModal(false)}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+
+            <div className="mb-5">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-bold mb-2">
+                <Sparkles size={12} />
+                14 Gün Tam Erişim • Kredi Kartı Gerekmez
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                30 Saniyede Ücretsiz Hesabınızı Açın
+              </h2>
+              <p className="text-[13px] text-slate-500 mt-1">
+                Sektörünüzü seçin; varsayılan 5 temel hizmetiniz hazır şekilde kendi yönetim panelinize anında giriş yapın.
+              </p>
+            </div>
+
+            {signupError && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[12px] font-medium">
+                {signupError}
+              </div>
+            )}
+
+            <form onSubmit={handleSelfServeSignupSubmit} className="space-y-4">
+              {/* Sektör Seçimi (Modüler: Sağlık + Güzellik + Berber + Halı Saha) */}
+              <div>
+                <label className="block text-[12px] font-bold text-slate-700 mb-1.5">
+                  İşletme / Sektör Türü Seçin *
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto pr-0.5">
+                  {SECTOR_LIST.map((sec) => {
+                    const isSel = signupForm.sector_type === sec.id;
+                    return (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => setSignupForm(prev => ({ ...prev, sector_type: sec.id }))}
+                        className={`p-2 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                          isSel
+                            ? 'bg-slate-900 text-white border-slate-900 font-bold shadow-xs'
+                            : 'bg-slate-50/70 hover:bg-slate-100 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        <span className="text-base shrink-0">{sec.icon}</span>
+                        <span className="text-[11px] leading-tight truncate">{sec.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
+                    {SECTOR_PRESETS[signupForm.sector_type]?.businessSingular || 'İşletme'} Adı *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder={SECTOR_PRESETS[signupForm.sector_type]?.marketing?.demoBusinessPlaceholder || 'Örn: Yaşam Merkezi'}
+                    value={signupForm.clinic_name}
+                    onChange={(e) => setSignupForm(prev => ({ ...prev, clinic_name: e.target.value }))}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-slate-900 placeholder-slate-400 text-[13px] outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
+                    Yetkili Ad Soyad *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder={SECTOR_PRESETS[signupForm.sector_type]?.marketing?.demoRolePlaceholder || 'Örn: Ad Soyad'}
+                    value={signupForm.owner_name}
+                    onChange={(e) => setSignupForm(prev => ({ ...prev, owner_name: e.target.value }))}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-slate-900 placeholder-slate-400 text-[13px] outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
+                    Telefon Numarası *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="05XXXXXXXXX"
+                    value={signupForm.phone}
+                    onChange={(e) => setSignupForm(prev => ({ ...prev, phone: e.target.value.replace(/\D/g, '').slice(0, 11) }))}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-slate-900 placeholder-slate-400 text-[13px] font-mono outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
+                    Bulunduğunuz Şehir
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Örn: Kocaeli, İstanbul..."
+                    value={signupForm.city}
+                    onChange={(e) => setSignupForm(prev => ({ ...prev, city: e.target.value }))}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-slate-900 placeholder-slate-400 text-[13px] outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
+                    Giriş E-Posta Adresiniz *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="ornek@isletme.com"
+                    value={signupForm.email}
+                    onChange={(e) => setSignupForm(prev => ({ ...prev, email: e.target.value }))}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-slate-900 placeholder-slate-400 text-[13px] outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-semibold text-slate-700 mb-1">
+                    Belirleyeceğiniz Şifre *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showSignupPassword ? 'text' : 'password'}
+                      required
+                      minLength={4}
+                      placeholder="En az 4 karakter"
+                      value={signupForm.password}
+                      onChange={(e) => setSignupForm(prev => ({ ...prev, password: e.target.value }))}
+                      className="w-full h-10 pl-3 pr-9 rounded-xl border border-slate-200 text-slate-900 placeholder-slate-400 text-[13px] outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSignupPassword(!showSignupPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showSignupPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={signupSubmitting}
+                className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[14px] transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 mt-2"
+              >
+                {signupSubmitting ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Paneliniz ve Hizmetleriniz Hazırlanıyor...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Hesabımı Şimdi Aç &amp; Panele Gir</span>
+                    <ArrowRight size={16} />
+                  </>
+                )}
+              </button>
+
+              <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                <span>✓ Kredi kartı istenmez</span>
+                <span>✓ 5 hazır hizmet tanımlanır</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSignupModal(false);
+                    setShowLoginModal(true);
+                  }}
+                  className="text-slate-900 font-semibold hover:underline cursor-pointer"
+                >
+                  Zaten hesabım var
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

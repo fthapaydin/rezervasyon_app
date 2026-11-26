@@ -16,10 +16,11 @@ import LocationSelector, { LocationBadge } from '../components/common/LocationSe
 import { 
   getClinicSectorConfig, calculateBMI, buildDirectWhatsAppUrl, formatAppointmentWhatsAppText 
 } from '../lib/sectorUtils';
+import { createTenantPatient } from '../lib/tenantIsolation';
 
-export default function Patients({ clinic, patients, sessions, staff = [], treatments = [], selectedPatientId, setSelectedPatientId, refresh }) {
+export default function Patients({ clinic, patients, sessions, payments = [], staff = [], treatments = [], selectedPatientId, setSelectedPatientId, refresh }) {
   if (selectedPatientId) {
-    return <PatientDetail id={selectedPatientId} onBack={() => setSelectedPatientId(null)} refresh={refresh} allPatients={patients} staff={staff} treatments={treatments} clinic={clinic} />;
+    return <PatientDetail id={selectedPatientId} onBack={() => setSelectedPatientId(null)} refresh={refresh} allPatients={patients} allSessions={sessions} allPayments={payments} staff={staff} treatments={treatments} clinic={clinic} />;
   }
 
   return <PatientList clinic={clinic} patients={patients} sessions={sessions} onSelect={setSelectedPatientId} refresh={refresh} />;
@@ -64,9 +65,13 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
 
     setSubmitting(true);
     try {
-      await axios.post(`${API_URL}/patients`, {
+      if (clinic?.is_demo_sandbox) {
+        toast.info('Canlı Demo modundasınız. Kendi verilerinizi kalıcı kaydetmek için 30 saniyede ücretsiz hesap açabilirsiniz.', 'Demo Önizleme');
+        setShowForm(false);
+        return;
+      }
+      await createTenantPatient(clinic, {
         ...formData,
-        clinic_id: clinic?.id,
         phone: cleanedPhone,
         age: formData.age ? parseInt(formData.age, 10) : null,
         total_sessions: parseInt(formData.total_sessions, 10) || 10
@@ -314,7 +319,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
 }
 
 // ─── Patient Detail ────────────────────────────────────
-function PatientDetail({ id, onBack, refresh, allPatients = [], staff = [], treatments = [], clinic = null }) {
+function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = [], allPayments = [], staff = [], treatments = [], clinic = null }) {
   const sector = getClinicSectorConfig(clinic);
   const { toast } = useToast();
   const [patient, setPatient] = useState(null);
@@ -540,19 +545,52 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], staff = [], trea
 
   const fetchPatientDetail = async () => {
     try {
-      const res = await axios.get(`${API_URL}/patients/${id}`);
-      setPatient(res.data);
-      setEditData(res.data);
-
-      // Parse clinical notes if saved as structured text/JSON
-      if (res.data?.notes) {
-        try {
-          const match = res.data.notes.match(/\[CLINICAL_DATA\](.*?)\[\/CLINICAL_DATA\]/s);
-          if (match && match[1]) {
-            const parsed = JSON.parse(match[1]);
-            setClinicalState(prev => ({ ...prev, ...parsed }));
+      // 1. Canlı Demo Sandbox modunda doğrudan bellekten anında yükle
+      if (clinic?.is_demo_sandbox || String(id).startsWith('demo-pat-')) {
+        const localPat = allPatients.find(p => p.id === id);
+        if (localPat) {
+          const patSessions = allSessions.filter(s => s.patient_id === id);
+          const patPayments = allPayments.filter(pay => pay.patient_id === id);
+          const fullDemoPat = { ...localPat, sessions: patSessions, payments: patPayments };
+          setPatient(fullDemoPat);
+          setEditData(fullDemoPat);
+          if (localPat.notes) {
+            try {
+              const match = localPat.notes.match(/\[CLINICAL_DATA\](.*?)\[\/CLINICAL_DATA\]/s);
+              if (match && match[1]) {
+                setClinicalState(prev => ({ ...prev, ...JSON.parse(match[1]) }));
+              }
+            } catch {}
           }
-        } catch {}
+          return;
+        }
+      }
+
+      // 2. Doğrudan Supabase üzerinden hızlı yükle (Render uyku gecikmesine takılmaz - 0 TL maliyet)
+      const [pRes, sRes, payRes] = await Promise.all([
+        supabase.from('patients').select('*').eq('id', id).maybeSingle(),
+        supabase.from('sessions').select('*, treatment:treatments(name, price), therapist:staff(id, full_name, title, color)').eq('patient_id', id).order('session_date', { ascending: true }),
+        supabase.from('payments').select('*, session:sessions(session_date, treatment:treatments(name))').eq('patient_id', id).order('payment_date', { ascending: false })
+      ]);
+
+      const loaded = pRes.data
+        ? { ...pRes.data, sessions: sRes.data || [], payments: payRes.data || [] }
+        : (await axios.get(`${API_URL}/patients/${id}`)).data;
+
+      if (loaded) {
+        loaded.notes = String(loaded.notes || '').replace(/\[CID:[a-zA-Z0-9-]+\]/g, '').trim();
+        setPatient(loaded);
+        setEditData(loaded);
+
+        if (loaded.notes) {
+          try {
+            const match = loaded.notes.match(/\[CLINICAL_DATA\](.*?)\[\/CLINICAL_DATA\]/s);
+            if (match && match[1]) {
+              const parsed = JSON.parse(match[1]);
+              setClinicalState(prev => ({ ...prev, ...parsed }));
+            }
+          } catch {}
+        }
       }
     } catch {
       // ignore
@@ -1004,6 +1042,33 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], staff = [], trea
                 className="input-field"
               />
             </div>
+          </div>
+        )}
+
+        {!['diyetisyen', 'fizyoterapi', 'pilates', 'psikoloji'].includes(sector.sectorKey) && Array.isArray(sector.clinicalMetrics) && sector.clinicalMetrics.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {sector.clinicalMetrics.map((metric) => (
+              <div key={metric.id} className={metric.type === 'textarea' ? 'sm:col-span-2' : ''}>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">{metric.label}</label>
+                {metric.type === 'textarea' ? (
+                  <textarea
+                    rows={2}
+                    placeholder={metric.placeholder || ''}
+                    value={clinicalState[metric.id] || ''}
+                    onChange={e => setClinicalState({ ...clinicalState, [metric.id]: e.target.value })}
+                    className="input-field resize-none"
+                  />
+                ) : (
+                  <input
+                    type={metric.type === 'number' ? 'number' : 'text'}
+                    placeholder={metric.placeholder || ''}
+                    value={clinicalState[metric.id] ?? (metric.default ?? '')}
+                    onChange={e => setClinicalState({ ...clinicalState, [metric.id]: e.target.value })}
+                    className="input-field"
+                  />
+                )}
+              </div>
+            ))}
           </div>
         )}
       </div>

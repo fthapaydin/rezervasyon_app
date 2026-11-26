@@ -8,6 +8,7 @@ import EmptyState from '../components/ui/EmptyState';
 import { API_URL } from '../lib/api';
 import { getTreatmentAssignedStaff, syncTreatmentStaffToClinic } from '../lib/rbacUtils';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
+import { bindTreatmentToClinic } from '../lib/tenantIsolation';
 
 export default function Treatments({ clinic, treatments = [], staff = [], refresh }) {
   const { toast } = useToast();
@@ -108,9 +109,10 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
         toast.success(`"${formData.name}" ${sector.serviceSingular.toLowerCase()}i eklendi.`, `${sector.serviceSingular} Eklendi`);
       }
 
-      // Her durumda yedek JSONB senkronizasyonunu da yap
+      // Her durumda yedek JSONB senkronizasyonunu ve tenant bağını da yap
       if (savedTreatmentId) {
         await syncTreatmentStaffToClinic(clinic, savedTreatmentId, formData.assigned_staff_ids || []);
+        await bindTreatmentToClinic(clinic, savedTreatmentId);
       }
 
       setShowForm(false);

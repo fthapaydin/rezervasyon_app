@@ -23,7 +23,9 @@ import Settings from './pages/Settings';
 import PatientPortal from './pages/PatientPortal';
 import SuperAdmin from './pages/SuperAdmin';
 import NotFound from './pages/NotFound';
-import { getClinicSectorConfig } from './lib/sectorUtils';
+import { getClinicSectorConfig, SECTOR_LIST, setMarketingSectorKey } from './lib/sectorUtils';
+import { filterTenantData } from './lib/tenantIsolation';
+import { buildSectorDemoDataset } from './lib/demoSandboxData';
 import OfflineBanner from './components/common/OfflineBanner';
 
 import { API_URL } from './lib/api';
@@ -74,6 +76,7 @@ function App() {
   const [loading, setLoading] = useState(false);
 
   const [selectedPatientId, setSelectedPatientId] = useState(null);
+  const [openSignupOnLanding, setOpenSignupOnLanding] = useState(false);
   const lastPendingCountRef = useRef(null);
 
   const hostname = window.location.hostname.toLowerCase();
@@ -133,9 +136,9 @@ function App() {
     }
   }, [clinic?.id]);
 
-  // 🔔 1. Supabase Realtime Subscription (Yeni talep anında yakala)
+  // 🔔 1. Supabase Realtime Subscription (Yeni talep anında yakala - Sandbox demoda kapalı)
   useEffect(() => {
-    if (!clinic?.id) return;
+    if (!clinic?.id || clinic?.is_demo_sandbox) return;
 
     const channel = supabase
       .channel('new_request_realtime_channel')
@@ -151,18 +154,18 @@ function App() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [clinic?.id]);
+  }, [clinic?.id, clinic?.is_demo_sandbox]);
 
   // 🔔 2. Arka plan otomatik senkronizasyon (Her 25 saniyede bir sessiz kontrol)
   useEffect(() => {
-    if (!clinic?.id) return;
+    if (!clinic?.id || clinic?.is_demo_sandbox) return;
 
     const pollTimer = setInterval(() => {
       fetchData(false);
     }, 25000);
 
     return () => clearInterval(pollTimer);
-  }, [clinic?.id]);
+  }, [clinic?.id, clinic?.is_demo_sandbox]);
 
   const pendingCount = requests.filter(r => r.status === 'bekliyor').length;
 
@@ -234,10 +237,24 @@ function App() {
   }, [pendingCount]);
 
   const fetchData = async (showSpinner = true) => {
+    if (clinic?.is_demo_sandbox) {
+      const secKey = clinic?.working_schedule?.sector_type || clinic?.working_days?.sector_type || 'fizyoterapi';
+      const demoData = buildSectorDemoDataset(secKey);
+      setPatients(demoData.patients);
+      setTreatments(demoData.treatments);
+      setStaff(demoData.staff);
+      setSessions(demoData.sessions);
+      setPayments(demoData.payments);
+      setRequests(demoData.requests);
+      setLoading(false);
+      return;
+    }
+
     if (showSpinner) setLoading(true);
     try {
-      // Supabase üzerinden doğrudan verileri çek
-      const [pRes, tRes, staffRes, sRes, payRes, reqRes] = await Promise.all([
+      // Güncel klinik kaydını ve tüm ham tabloları çekip tenant bazında %100 izole et
+      const [clRes, pRes, tRes, staffRes, sRes, payRes, reqRes] = await Promise.all([
+        supabase.from('clinics').select('id, working_schedule, working_days'),
         supabase.from('patients').select('*').order('created_at', { ascending: false }),
         supabase.from('treatments').select('*').order('created_at', { ascending: true }),
         supabase.from('staff').select('*').order('created_at', { ascending: true }),
@@ -246,12 +263,39 @@ function App() {
         supabase.from('session_requests').select('*, patient:patients(id, full_name, phone), treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color)').order('created_at', { ascending: false }),
       ]);
 
-      setPatients(pRes.data || []);
-      setTreatments(tRes.data || []);
-      setStaff(staffRes.data || []);
-      setSessions(sRes.data || []);
-      setPayments(payRes.data || []);
-      setRequests(reqRes.data || []);
+      // Başka kliniklere ait olan patient ID'lerini haritala
+      const otherClinicsPatients = new Set();
+      let freshCurrentClinic = clinic;
+      (clRes.data || []).forEach(c => {
+        if (c.id === clinic.id) {
+          freshCurrentClinic = { ...clinic, working_schedule: c.working_schedule || clinic.working_schedule, working_days: c.working_days || clinic.working_days };
+        } else {
+          const cWs = c.working_schedule || c.working_days || {};
+          if (Array.isArray(cWs.tenant_patient_ids)) {
+            cWs.tenant_patient_ids.forEach(pid => otherClinicsPatients.add(pid));
+          }
+        }
+      });
+
+      const isolated = filterTenantData(
+        freshCurrentClinic,
+        {
+          patients: pRes.data || [],
+          treatments: tRes.data || [],
+          staff: staffRes.data || [],
+          sessions: sRes.data || [],
+          payments: payRes.data || [],
+          requests: reqRes.data || []
+        },
+        otherClinicsPatients
+      );
+
+      setPatients(isolated.patients);
+      setTreatments(isolated.treatments);
+      setStaff(isolated.staff);
+      setSessions(isolated.sessions);
+      setPayments(isolated.payments);
+      setRequests(isolated.requests);
     } catch (e) {
       console.error('Veri çekme hatası:', e);
     } finally {
@@ -329,12 +373,44 @@ function App() {
     setActiveTab('patients');
   };
 
+  const handleSwitchDemoSector = (nextSectorKey) => {
+    setMarketingSectorKey(nextSectorKey);
+    const demoData = buildSectorDemoDataset(nextSectorKey);
+    const demoOwner = {
+      is_owner: true,
+      role: 'admin',
+      full_name: demoData.clinic.owner_name,
+      email: demoData.clinic.email,
+      clinic_id: demoData.clinic.id,
+      allowed_tabs: ['dashboard', 'requests', 'sessions', 'patients', 'treatments', 'staff', 'payments', 'reports', 'settings']
+    };
+    localStorage.setItem('fizyo_clinic', JSON.stringify(demoData.clinic));
+    localStorage.setItem('fizyo_active_user', JSON.stringify(demoOwner));
+    setSelectedPatientId(null);
+    setClinic(demoData.clinic);
+    setActiveUser(demoOwner);
+  };
+
+  const handleExitDemoAndSignup = () => {
+    localStorage.removeItem('fizyo_clinic');
+    localStorage.removeItem('fizyo_active_user');
+    setClinic(null);
+    setActiveUser(null);
+    setOpenSignupOnLanding(true);
+  };
+
   // Not logged in -> Show clinic login screen
   if (!clinic) {
     return (
       <>
         <OfflineBanner />
-        <Login onLogin={handleLogin} />
+        <Login
+          onLogin={(loggedClinic) => {
+            setOpenSignupOnLanding(false);
+            handleLogin(loggedClinic);
+          }}
+          initialOpenSignup={openSignupOnLanding}
+        />
       </>
     );
   }
@@ -386,6 +462,54 @@ function App() {
 
         <AnnouncementBanner onOpenModal={() => setShowAnnouncementsModal(true)} />
 
+        {clinic?.is_demo_sandbox && (
+          <div className="bg-slate-900 text-white px-4 py-2.5 border-b border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-[12px] shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[10px] uppercase tracking-wider">
+                Şifresiz Canlı Demo
+              </span>
+              <span className="text-slate-300 font-medium hidden sm:inline">Sektör Değiştir:</span>
+              <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5 sm:pb-0">
+                {SECTOR_LIST.map((s) => {
+                  const isActiveSec = sector.sectorKey === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => handleSwitchDemoSector(s.id)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer shrink-0 flex items-center gap-1 ${
+                        isActiveSec
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <span>{s.icon}</span>
+                      <span>{s.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleExitDemoAndSignup}
+                className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[12px] transition cursor-pointer shadow-sm"
+              >
+                Kendi Hesabımı 30 Saniyede Ücretsiz Aç →
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-medium transition cursor-pointer"
+              >
+                Demodan Çık
+              </button>
+            </div>
+          </div>
+        )}
+
         <main className={`flex-1 overflow-y-auto ${isDark ? 'bg-gray-950' : 'bg-[#f8fafb]'}`}>
           <div className="max-w-[1200px] mx-auto p-4 md:p-8">
             {loading ? (
@@ -395,7 +519,7 @@ function App() {
             ) : (
               <>
                 {activeTab === 'dashboard'  && <Dashboard clinic={clinic} patients={patients} sessions={sessions} payments={payments} requests={requests} onPatientClick={openPatientDetail} onNavigateToRequests={() => setActiveTab('requests')} setActiveTab={setActiveTab} />}
-                {activeTab === 'patients'   && <Patients clinic={clinic} patients={patients} sessions={sessions} staff={staff} treatments={treatments} selectedPatientId={selectedPatientId} setSelectedPatientId={setSelectedPatientId} refresh={fetchData} />}
+                {activeTab === 'patients'   && <Patients clinic={clinic} patients={patients} sessions={sessions} payments={payments} staff={staff} treatments={treatments} selectedPatientId={selectedPatientId} setSelectedPatientId={setSelectedPatientId} refresh={fetchData} />}
                 {activeTab === 'treatments' && <Treatments clinic={clinic} treatments={treatments} staff={staff} refresh={fetchData} />}
                 {activeTab === 'staff'      && <Staff clinic={clinic} staff={staff} treatments={treatments} refresh={fetchData} />}
                 {activeTab === 'sessions'   && <Sessions clinic={clinic} staff={staff} sessions={sessions} requests={requests} patients={patients} treatments={treatments} refresh={fetchData} onPatientClick={openPatientDetail} activeUser={activeUser} />}

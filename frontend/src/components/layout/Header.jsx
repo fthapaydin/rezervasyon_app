@@ -53,8 +53,8 @@ export default function Header({
   }, [showUserDropdown]);
 
   const bookingUrl = clinic?.slug 
-    ? `https://fizyo-booking.vercel.app/?clinic=${clinic.slug}` 
-    : 'https://fizyo-booking.vercel.app';
+    ? `https://randevu.fizyotim.com/?clinic=${clinic.slug}` 
+    : 'https://randevu.fizyotim.com';
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(bookingUrl);

@@ -128,8 +128,14 @@ export default function SuperAdmin() {
     setLoading(true);
     try {
       const [statsRes, clinicsRes, demosRes] = await Promise.all([
-        axios.get(`${API_URL}/superadmin/stats`, getAuthHeaders()).catch(() => ({ data: null })),
-        axios.get(`${API_URL}/superadmin/clinics`, getAuthHeaders()).catch(() => ({ data: [] })),
+        axios.get(`${API_URL}/superadmin/stats`, getAuthHeaders()).catch((e) => {
+          if (e.response?.status === 401 || e.response?.status === 403) handleLogout();
+          return { data: null };
+        }),
+        axios.get(`${API_URL}/superadmin/clinics`, getAuthHeaders()).catch((e) => {
+          if (e.response?.status === 401 || e.response?.status === 403) handleLogout();
+          return { data: [] };
+        }),
         axios.get(`${API_URL}/superadmin/demo-requests`, getAuthHeaders()).catch(() => ({ data: [] }))
       ]);
 
@@ -395,7 +401,7 @@ export default function SuperAdmin() {
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="admin@fizyotim.com"
+                  placeholder="yetkili@alanadiniz.com"
                   className="w-full pl-10 pr-4 py-2.5 bg-slate-950/60 border border-slate-700/70 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
@@ -434,23 +440,10 @@ export default function SuperAdmin() {
             </button>
           </form>
 
-          {/* Kolay Test Doldurucu Buton */}
           <div className="mt-6 pt-6 border-t border-slate-800/80 text-center">
-            <button
-              type="button"
-              onClick={() => {
-                setLoginEmail('admin@fizyotim.com');
-                setLoginPassword('fizyotim2026!');
-              }}
-              className="text-[11px] text-slate-400 hover:text-emerald-400 transition underline underline-offset-4"
-            >
-              Varsayılan Giriş Bilgilerini Doldur (admin@fizyotim.com)
-            </button>
-            <div className="mt-3">
-              <a href="/" className="text-[11px] text-slate-500 hover:text-slate-300 transition">
-                ← fizyotim.com Ana Sayfasına Dön
-              </a>
-            </div>
+            <a href="/" className="text-[11px] text-slate-500 hover:text-slate-300 transition">
+              ← Ana Sayfaya Dön
+            </a>
           </div>
 
         </div>
@@ -506,8 +499,8 @@ export default function SuperAdmin() {
 
             <div className="flex items-center gap-2 text-right">
               <div className="hidden sm:block">
-                <div className="text-xs font-semibold text-white">{adminUser?.full_name || 'Fatih Apaydın'}</div>
-                <div className="text-[10px] text-emerald-400 font-mono">{adminUser?.email || 'admin@fizyotim.com'}</div>
+                <div className="text-xs font-semibold text-white">{adminUser?.full_name || 'Sistem Yöneticisi'}</div>
+                <div className="text-[10px] text-emerald-400 font-mono">{adminUser?.email || ''}</div>
               </div>
               <button
                 onClick={handleLogout}
