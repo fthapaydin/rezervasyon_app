@@ -1,6 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://diznruaymwfvxmgbtyie.supabase.co';
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpem5ydWF5bXdmdnhtZ2J0eWllIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc0MTUwMTgsImV4cCI6MjEwMjk5MTAxOH0.PiN8cL6tqrvfRFd95FQxVNoPBfzYrRDC-TEoApmBfKc';
+// Anahtarlar yalnızca ortam değişkenlerinden okunur (.env.local veya hosting paneli).
+// Koda gömülü yedek anahtar BİLEREK yok: bundle'a sızmasın, rotasyon tek yerden yapılsın.
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error('VITE_SUPABASE_URL ve VITE_SUPABASE_ANON_KEY tanımlı değil. .env.example dosyasını .env.local olarak kopyalayıp doldurun.');
+}
 
 export const supabase = createClient(supabaseUrl, supabaseKey);

@@ -1,5 +1,4 @@
-const supabaseUrl = 'https://diznruaymwfvxmgbtyie.supabase.co';
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpem5ydWF5bXdmdnhtZ2J0eWllIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc0MTUwMTgsImV4cCI6MjEwMjk5MTAxOH0.PiN8cL6tqrvfRFd95FQxVNoPBfzYrRDC-TEoApmBfKc';
+import { SUPABASE_URL as supabaseUrl, SUPABASE_KEY as supabaseKey } from "./loadEnv.js";
 
 const announcement = {
   title: '🚀 Fizyotim v2.6 Yayında: WhatsApp Makbuz Paylaşımı, Toplu Ödeme ve Branş Yönetimi!',

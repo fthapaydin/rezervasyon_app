@@ -6,3 +6,7 @@ backend/.env
 frontend/.env
 *.zip
 .DS_Store
+
+# Uygulamadan indirilen müşteri PDF/Excel çıktıları (kişisel veri)
+frontend/*.pdf
+frontend/*.csv

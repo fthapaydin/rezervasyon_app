@@ -16,12 +16,26 @@ const allowedOrigins = [
   process.env.FRONTEND_URL
 ].filter(Boolean);
 
+// Ek izinli origin'ler: CORS_ORIGINS=https://a.com,https://b.com
+(process.env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean).forEach(o => allowedOrigins.push(o));
+
+function isAllowedOrigin(origin) {
+  if (allowedOrigins.includes(origin)) return true;
+  let u;
+  try { u = new URL(origin); } catch { return false; }
+  // Geliştirmede herhangi bir localhost portu
+  if (process.env.NODE_ENV !== 'production' && ['localhost', '127.0.0.1'].includes(u.hostname)) return true;
+  // İzinli alan adlarının alt alan adları (randevu.fizyotim.com gibi); "evilfizyotim.com" eşleşmez
+  return u.protocol === 'https:' && allowedOrigins.some(o => {
+    try { return u.hostname.endsWith('.' + new URL(o).hostname.replace(/^www\./, '')); } catch { return false; }
+  });
+}
+
 app.use(cors({
   origin: function (origin, callback) {
-    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.some(o => origin.endsWith(o.replace('https://', '')))) {
-      return callback(null, true);
-    }
-    return callback(null, true);
+    // origin yok = sunucudan sunucuya / curl istekleri (tarayıcı değil)
+    if (!origin || isAllowedOrigin(origin)) return callback(null, true);
+    return callback(null, false);
   },
   credentials: true
 }));
@@ -741,14 +755,23 @@ app.post('/api/sessions/recurring', async (req, res) => {
   if (!patient_id || !treatment_id || !session_time || !start_date || !repeat_type || !repeat_count)
     return res.status(400).json({ error: "Eksik alanlar var." });
 
-  const sessions = [];
-  const start = new Date(start_date);
+  const STEP_DAYS = { daily: 1, weekly: 7, biweekly: 14 };
+  const step = STEP_DAYS[repeat_type];
+  const count = Number(repeat_count);
+  if (!step) return res.status(400).json({ error: "Geçersiz tekrar türü." });
+  if (!Number.isInteger(count) || count < 1 || count > 60)
+    return res.status(400).json({ error: "Tekrar sayısı 1-60 arasında olmalı." });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(start_date)))
+    return res.status(400).json({ error: "Başlangıç tarihi YYYY-MM-DD olmalı." });
 
-  for (let i = 0; i < repeat_count; i++) {
+  const sessions = [];
+  // Tarih hesabı UTC üzerinden: 'YYYY-MM-DD' UTC gece yarısı olarak okunur, toISOString de UTC verir;
+  // böylece sunucu saat dilimi (UTC+3) günü kaydırmaz.
+  const start = new Date(`${start_date}T00:00:00Z`);
+
+  for (let i = 0; i < count; i++) {
     const d = new Date(start);
-    if (repeat_type === 'weekly') d.setDate(d.getDate() + i * 7);
-    else if (repeat_type === 'biweekly') d.setDate(d.getDate() + i * 3);
-    else if (repeat_type === 'daily') d.setDate(d.getDate() + i);
+    d.setUTCDate(d.getUTCDate() + i * step);
 
     sessions.push({
       clinic_id: clinicId,
