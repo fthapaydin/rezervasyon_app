@@ -285,44 +285,85 @@ Test: Vitest (slot hesabı, fiyat kuralları, preset’ler) + RLS testleri (Supa
 
 **Faz 1’e kalanlar:** RLS hâlâ kapalı; personel şifreleri `working_days.staff_meta` JSON’unda; süper admin girişi koda yazılı; yönetim panelindeki `PatientPortal.jsx` tüm kliniklerde arıyor; backend’deki `clinic_id` yazan insert’ler canlı şemayla uyumsuz (`sessions`, `patients`, `payments`, `session_requests` tablolarında kolon yok).
 
-### Faz 1 — Durum (11.12.2026, yarıda bırakıldı)
+### Faz 1 — Durum (11.12.2026): kod tamam, yayına alınmadı
 
-**Seçilen yaklaşım:** Supabase Auth'a tam geçiş yerine backend kendi oturumunu açar. Giriş backend'de yapılır; şifreler bcrypt ile `app_credentials` tablosunda tutulur. Backend, Supabase JWT secret'ı ile imzalı bir token verir. Token'da `role: authenticated`, `clinic_id` ve `app_role` (`owner` / `admin` / `therapist` / `secretary` / `superadmin`) bulunur. Frontend'ler bu token'ı supabase-js'in `accessToken` seçeneğiyle gönderir. RLS bu claim'lere göre çalışır, böylece paneldeki 58 doğrudan Supabase çağrısı neredeyse değişmeden kalır. `clinic_id` kolonlarının varsayılanı token'dan geldiği için insert'lere de dokunmak gerekmez.
+**Yaklaşım:** Supabase Auth'a tam geçiş yerine giriş backend'de yapılır.
+- Şifreler bcrypt ile `app_credentials` tablosunda tutulur.
+- Backend, Supabase JWT secret'ı ile imzalı bir token verir. Token'da `role: authenticated`, `clinic_id` ve `app_role` (`owner` / `admin` / `therapist` / `secretary` / `superadmin`) bulunur.
+- Frontend'ler bu token'ı supabase-js'in `accessToken` seçeneğiyle gönderir; veritabanı her isteği RLS ile bu claim'lere göre sınırlar.
+- Backend'in kiracı route'ları da kullanıcının token'ıyla açılmış istemciyi kullanır, böylece backend'de de RLS geçerlidir.
+- Service role anahtarı yalnızca giriş, kayıt ve süper admin işlemlerinde kullanılır.
 
-**Canlı şemada doğrulananlar (yalnızca kolon varlığı kontrol edildi, kayıt okunmadı):** `clinic_id` yalnızca `staff` tablosunda var. `patients`, `treatments`, `sessions`, `payments` ve `session_requests` tablolarında yok. `payments` tablosunda `notes` ve `created_at` kolonları da yok. `app_credentials` tablosu henüz yok.
+Tüm Faz 1 değişiklikleri üç depoda da `faz1-guvenlik` dalında; main'e birleştirilmedi.
 
-**Yapılanlar (taslak, TEST EDİLMEDİ, canlıya uygulanmadı)**
-- [x] `supabase/migrations/20261211_01_faz1_guvenlik.sql`
-  - 5 tabloya `clinic_id` ekler ve mevcut kayıtları `tenantIsolation.js` kurallarıyla geri doldurur. Bağlanamayan kayıt sayılarını `NOTICE` olarak yazar.
-  - Yeni kayıtlarda `clinic_id` varsayılanı token'dan gelir; gerekli indeksler eklenir.
-  - Şifreleri bcrypt ile `app_credentials` tablosuna taşır. Bu tabloyu yalnızca service_role okuyabilir. Varsayılan `123456` şifreli personel taşınmaz.
-  - `clinics_guard` trigger'ı: işletme kendi durumunu, paketini, e-postasını, slug'ını veya deneme süresini değiştiremez.
-  - Tüm tablolarda RLS açılır ve eski `USING (true)` politikaları kaldırılır. Personel yazma yetkisi yalnızca sahip/yönetici rolündedir. Duyurular herkese okunur. Demo talebine yalnızca ekleme yapılabilir.
-  - Herkese açık RPC'ler eklenir: `public_list_clinics`, `public_get_clinic`, `public_clinic_catalog`, `public_busy_slots` (isim dönmez), `public_lookup_by_phone` (maskeli isim, not yok, son 90 gün) ve `public_create_booking_request` (tüm kontroller sunucuda: geçmiş tarih, en fazla 2 bekleyen talep, aynı slot, personel/hizmet kliniğe ait mi).
-- [x] `supabase/migrations/20261211_02_faz1_sifre_temizligi.sql`: düz metin şifreleri ve `staff_meta` şifrelerini siler. 01 uygulandıktan ve giriş denendikten sonra çalıştırılacak; geri alınamaz.
+**Yapılanlar**
+- [x] **Migration 01** (`supabase/migrations/20261211_01_faz1_guvenlik.sql`):
+  - 5 tabloya `clinic_id` eklenir ve geri doldurulur; varsayılan değer token'dan gelir.
+  - Şifreler bcrypt ile `app_credentials` tablosuna taşınır.
+  - Personel e-postası değişince giriş e-postası da değişir (trigger).
+  - `clinics_guard`: işletme kendi paketini, durumunu veya deneme süresini değiştiremez.
+  - Tüm tablolarda RLS açılır.
+  - Herkese açık RPC'ler: `public_list_clinics`, `public_get_clinic`, `public_clinic_catalog`, `public_busy_slots`, `public_lookup_by_phone`, `public_create_booking_request`.
+- [x] **Migration 02:** düz metin şifreleri siler.
+- [x] **Migration testleri** (`supabase/tests`, `npm test`): bellekte çalışan Postgres (PGlite) üzerinde 54 kontrol; hepsi geçiyor. Kapsam:
+  - backfill ve bcrypt doğrulaması;
+  - anonim kullanıcının hiçbir tabloyu okuyamaması;
+  - iki işletme arasında okuma/yazma sızıntısı olmaması;
+  - terapistin kendini yönetici yapamaması;
+  - deneme süresi koruması;
+  - RPC kuralları;
+  - 01'in iki kez çalıştırılabilmesi;
+  - 02 temizliği.
+- [x] **Backend:**
+  - Giriş noktaları: `/api/auth/login`, `/api/auth/me`, `/api/auth/password`, `/api/staff/:id/password`.
+  - Kiracı route'larında `requireAuth`; klinik token'dan alınır, `x-clinic-id` ve gövdedeki `clinic_id` dikkate alınmaz.
+  - `/whatsapp/send-template` kimlik doğrulaması istiyor.
+  - Sahip/yönetici kontrolü (personel ve klinik ayarları).
+  - `helmet`; rate limit (girişte 20/15 dk, kayıtta 10/saat, genel 300/dk).
+  - Hesap kilidi: 5 hatalı denemede 15 dakika.
+  - En az 8 karakterlik şifre zorunluluğu.
+  - Süper admin girişi yalnızca `.env` ile (veritabanı yedeği ve eski `sa1.` token'ı kaldırıldı); dönen token Supabase JWT'si.
+  - Kayıt, süper admin klinik açma, şifre sıfırlama ve demo dönüştürme bcrypt kullanıyor. Demo dönüşümünde geçici şifre artık rastgele 12 karakter ve notlara yazılmıyor.
+  - Duman testi: `cd backend && npm run test:auth` (sahte Supabase'e karşı 21 kontrol).
+- [x] **Yönetim paneli:**
+  - Giriş backend'de; istemci tarafı şifre kontrolü ve `demo123` arka kapısı kaldırıldı.
+  - Token `supabase.js` + `session.js` içinde. Açılışta token yoksa çıkış yapılır, varsa yetkiler `/auth/me` ile sunucudan tazelenir. 401 gelince otomatik çıkış.
+  - Personel şifresi bcrypt ile kaydediliyor; karttaki "şifreyi göster / kopyala" kaldırıldı.
+  - Ayarlardaki şifre değişikliği mevcut şifreyi doğruluyor.
+  - Kayıt yalnızca backend üzerinden; doğrudan Supabase'e yazan yedek yol kaldırıldı.
+  - `PatientPortal` yalnızca `?clinic=slug` bağlantısıyla ve RPC'lerle çalışıyor.
+- [x] **fizyo-booking:**
+  - Tüm veri erişimi RPC'lerde; tablolara doğrudan sorgu kalmadı.
+  - Sorgulamada isim maskeli, notlar yok, yalnızca son 90 gün.
+  - Talep kuralları sunucuda.
+- [x] **fizyo-superadmin:**
+  - Koddaki `admin@fizyotim.com / admin123` girişi kaldırıldı; giriş backend'de ve token'la.
+  - Klinik açma ve şifre sıfırlama backend üzerinden; listede şifre gösterimi kaldırıldı.
+  - Yeni `.env` değişkeni: `VITE_API_URL`.
+- [x] Faz 1 sırasında bulunan mevcut hatalar: Supabase sorgularına eklenen `.catch()` hata veriyordu. Bu yüzden:
+  - self-serve kayıt işletmeyi oluşturduktan sonra 500 hatası dönüyordu;
+  - booking sitesindeki demo başvuruları hiç kaydedilmiyordu;
+  - backend'in eklediği hizmetler `clinic_id` olmadan oluşuyordu.
 
-**Kalanlar (sırayla)**
-1. [ ] Migration'ları PGlite ile yerelde test etmek. Gerekenler: Supabase benzeri `anon` / `authenticated` / `service_role` rolleri, sahte bir `auth.jwt()`, örnek veri, iki kiracı arasında RLS sızıntı testi ve RPC'lerin anon ile denenmesi. Test ortamı scratchpad'de yarım kaldı (`@electric-sql/pglite` kuruldu).
-2. [ ] Backend:
-   - Service role anahtarına geçiş (`SUPABASE_SERVICE_ROLE_KEY`) ve `SUPABASE_JWT_SECRET` ile token imzalama (`jsonwebtoken`), `bcryptjs`.
-   - Tek giriş noktası `/api/auth/login` (sahip + personel); kayıtta hash'leme; personel şifresi belirleme endpoint'i.
-   - Tüm kiracı route'larında `requireAuth`. Klinik token'dan alınır (`x-clinic-id` başlığı kaldırılır). Update/delete işlemlerinde `clinic_id` filtresi.
-   - `/whatsapp/send-template` için kimlik doğrulama.
-   - Süper admin token'ını da Supabase JWT'si (`app_role: superadmin`) yapmak.
-   - `helmet` ve `express-rate-limit` eklemek, en az 8 karakterlik şifre zorunluluğu getirmek.
-3. [ ] Yönetim paneli:
-   - `supabase.js` içinde `accessToken` kullanımı; `Login.jsx` girişini backend'e taşımak (istemci tarafı şifre kontrolü ve `demo123` arka kapısı kalkar).
-   - axios'a `Authorization` başlığı eklemek; 401 gelince çıkış yapmak.
-   - Personel şifresini `staff_meta` yerine backend üzerinden kaydetmek.
-   - `PatientPortal.jsx` aramasını klinikle sınırlamak.
-4. [ ] fizyo-booking: tüm sorguları yukarıdaki RPC'lere çevirmek (`clinicScope.js`, `Calendar.jsx`, `BookingModal.jsx`, `App.jsx`, `Home.jsx`).
-5. [ ] fizyo-superadmin: koddaki sabit girişi kaldırmak, `/api/superadmin/login` ve dönen token'ı kullanmak.
-6. [ ] Yayına alma sırası:
-   - Backend `.env` dosyasına `SUPABASE_SERVICE_ROLE_KEY` ve `SUPABASE_JWT_SECRET` eklenir. Supabase projesi yeni asimetrik JWT anahtarlarına geçtiyse HS256 legacy secret'ın hâlâ kabul edildiği kontrol edilmeli.
-   - 01 migration çalıştırılır; hemen ardından backend ve 3 frontend birlikte yayına alınır.
-   - Giriş denenir, sonra 02 migration çalıştırılır.
-   - Varsayılan şifreli personele işletme sahibi yeni şifre verir.
-7. [ ] Sonra: `clinic_id NOT NULL` (bağlanamayan kayıtlar temizlendikten sonra), terapist/sekreter için tablo bazlı rol kısıtları, telefon OTP doğrulaması (Faz 4).
+**Doğrulanamayanlar:** Gerçek Supabase'e karşı uçtan uca test yapılmadı. Migration canlıya uygulanmadığı için yeni RPC'ler ve RLS canlıda yok. Tarayıcıda giriş, randevu alma ve realtime bildirimleri migration uygulandıktan sonra denenmeli.
+
+**Yayına alma sırası (elle)**
+1. [ ] Mümkünse önce **ayrı bir test Supabase projesi** aç (ücretsiz). Canlı veritabanının şemasını oraya kur, 01'i çalıştır, uygulamaları oraya bağlayıp dene.
+2. [ ] Supabase → Project Settings → API ekranından **JWT Secret** (legacy HS256) ve **service_role** anahtarını al. Proje yeni asimetrik JWT anahtarlarına geçtiyse legacy secret'ın hâlâ geçerli olduğunu kontrol et; yoksa token doğrulanmaz.
+3. [ ] Backend `.env`: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` ve en az 12 karakterlik `SUPERADMIN_PASSWORD` ekle.
+4. [ ] fizyo-superadmin hosting ayarlarına `VITE_API_URL` ekle.
+5. [ ] SQL Editor'de **01**'i çalıştır. `NOTICE` satırlarında işletmeye bağlanamayan kayıt sayısını not et.
+6. [ ] **Hemen ardından** backend'i ve 3 frontend'i `faz1-guvenlik` dalından yayına al. Eski frontend'ler RLS açıldıktan sonra veri göremez.
+7. [ ] İşletme sahibi, personel ve süper admin girişini dene. Booking sitesinden bir randevu talebi gönder; panelde göründüğünü kontrol et.
+8. [ ] Sorun yoksa **02**'yi çalıştır (düz metin şifreler silinir, geri alınamaz).
+9. [ ] Şifresi varsayılan `123456` olan personele işletme sahibi Personel ekranından yeni şifre verir; bu personel o zamana kadar giriş yapamaz. 8 karakterden kısa şifreler de girişte çalışmaya devam eder, yalnızca yeni şifreler 8+ karakter olmalı.
+
+**Faz 1 sonrası açık kalanlar**
+- `clinic_id NOT NULL` (bağlanamayan kayıtlar temizlendikten sonra).
+- Tablo bazında rol kısıtları (ör. terapist ödemeleri görmesin); şu an kısıt işletme bazında.
+- Telefon OTP doğrulaması (Faz 4): telefonu bilen kişi, maskeli isimle son 90 günün randevularını görebiliyor.
+- Token 12 saat geçerli ve localStorage'da tutuluyor; ileride httpOnly cookie ve yenileme token'ı düşünülebilir.
+- Paneldeki eski `[CID:...]` / `tenant_patient_ids` / `tenant_treatment_ids` mantığı ve `filterTenantData` artık gereksiz; Faz 2'de kaldırılabilir.
 
 ### Fiyatlandırma önerisi
 | Paket | Fiyat (örnek) | İçerik |

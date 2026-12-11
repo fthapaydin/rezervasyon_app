@@ -29,6 +29,7 @@ import { buildSectorDemoDataset } from './lib/demoSandboxData';
 import OfflineBanner from './components/common/OfflineBanner';
 
 import { API_URL } from './lib/api';
+import { clearSession, hasValidToken, refreshSession, setSessionExpiredHandler } from './lib/session';
 
 const pageMeta = {
   dashboard:  { title: 'Dashboard',           subtitle: 'Klinik performansınızın genel görünümü' },
@@ -130,8 +131,36 @@ function App() {
     }
   }, []);
 
+  // Oturum: token yoksa/düşerse çıkış; varsa klinik ve yetkiler sunucudan tazelenir
   useEffect(() => {
-    if (clinic?.id) {
+    setSessionExpiredHandler(() => {
+      clearSession();
+      setClinic(null);
+      setActiveUser(null);
+    });
+    return () => setSessionExpiredHandler(null);
+  }, []);
+
+  useEffect(() => {
+    if (!clinic?.id || clinic?.is_demo_sandbox) return;
+    if (!hasValidToken()) {
+      clearSession();
+      setClinic(null);
+      setActiveUser(null);
+      return;
+    }
+    refreshSession()
+      .then((s) => {
+        if (s) {
+          setClinic(s.clinic);
+          setActiveUser(s.user);
+        }
+      })
+      .catch(() => {});
+  }, [clinic?.id, clinic?.is_demo_sandbox]);
+
+  useEffect(() => {
+    if (clinic?.id && (clinic?.is_demo_sandbox || hasValidToken())) {
       fetchData(true);
     }
   }, [clinic?.id]);
@@ -254,7 +283,7 @@ function App() {
     try {
       // Güncel klinik kaydını ve tüm ham tabloları çekip tenant bazında %100 izole et
       const [clRes, pRes, tRes, staffRes, sRes, payRes, reqRes] = await Promise.all([
-        supabase.from('clinics').select('id, working_schedule, working_days'),
+        supabase.from('clinics').select('id, working_schedule, working_days').eq('id', clinic.id),
         supabase.from('patients').select('*').order('created_at', { ascending: false }),
         supabase.from('treatments').select('*').order('created_at', { ascending: true }),
         supabase.from('staff').select('*').order('created_at', { ascending: true }),
@@ -303,7 +332,8 @@ function App() {
     }
   };
 
-  const handleClinicUpdated = (updatedClinic) => {
+  const handleClinicUpdated = (rawClinic) => {
+    const { password: _pw, ...updatedClinic } = rawClinic || {};
     localStorage.setItem('fizyo_clinic', JSON.stringify(updatedClinic));
     setClinic(updatedClinic);
   };
@@ -330,8 +360,7 @@ function App() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('fizyo_clinic');
-    localStorage.removeItem('fizyo_active_user');
+    clearSession();
     setClinic(null);
     setActiveUser(null);
   };

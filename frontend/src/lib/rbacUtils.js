@@ -26,18 +26,6 @@ export function getDefaultTabsForRole(role) {
   return [...DEFAULT_THERAPIST_TABS];
 }
 
-export function getStaffPassword(staffMember, clinic) {
-  if (!staffMember) return '123456';
-  if (staffMember.password) return staffMember.password;
-  const meta = clinic?.working_days?.staff_meta?.[staffMember.id];
-  if (meta?.password) return meta.password;
-  try {
-    const local = localStorage.getItem(`fizyo_staff_pass_${staffMember.id}`);
-    if (local) return local;
-  } catch {}
-  return '123456';
-}
-
 export function getStaffAllowedTabs(staffMember, clinic) {
   if (!staffMember) return DEFAULT_ADMIN_TABS;
   if (staffMember.role === 'admin') return DEFAULT_ADMIN_TABS;
@@ -77,13 +65,13 @@ export function getTreatmentAssignedStaff(treatment, clinic) {
   return [];
 }
 
-// Persist staff metadata (password and allowed_tabs) to clinic.working_days JSONB
-export async function syncStaffMetaToClinic(clinic, staffId, { password, allowed_tabs }) {
+// Personel sekme yetkilerini clinic.working_days JSONB'sine yazar.
+// Şifreler burada TUTULMAZ: backend /staff/:id/password ile bcrypt olarak saklanır.
+export async function syncStaffMetaToClinic(clinic, staffId, { allowed_tabs }) {
   if (!clinic?.id || !staffId) return;
 
   try {
     // LocalStorage fallback
-    if (password) localStorage.setItem(`fizyo_staff_pass_${staffId}`, password);
     if (allowed_tabs) localStorage.setItem(`fizyo_staff_tabs_${staffId}`, JSON.stringify(allowed_tabs));
 
     // Update clinic.working_days on Supabase
@@ -94,7 +82,6 @@ export async function syncStaffMetaToClinic(clinic, staffId, { password, allowed
     if (!currentWd.staff_meta) currentWd.staff_meta = {};
     currentWd.staff_meta[staffId] = {
       ...(currentWd.staff_meta[staffId] || {}),
-      ...(password ? { password } : {}),
       ...(allowed_tabs ? { allowed_tabs } : {})
     };
 

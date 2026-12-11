@@ -9,7 +9,7 @@ import {
 import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { 
-  ALL_TABS, getDefaultTabsForRole, getStaffPassword, getStaffAllowedTabs, syncStaffMetaToClinic,
+  ALL_TABS, getDefaultTabsForRole, getStaffAllowedTabs, syncStaffMetaToClinic,
   getTreatmentAssignedStaff, syncTreatmentStaffToClinic, getStaffAssignedTreatments
 } from '../lib/rbacUtils';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
@@ -41,9 +41,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
   const [modalMode, setModalMode] = useState('add'); // 'add' | 'edit'
   const [selectedStaff, setSelectedStaff] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [copiedPassId, setCopiedPassId] = useState(null);
   const [showModalPassword, setShowModalPassword] = useState(false);
-  const [visiblePassIds, setVisiblePassIds] = useState({});
 
   const [formData, setFormData] = useState({
     full_name: '',
@@ -52,7 +50,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
     color: '#059669',
     phone: '',
     email: '',
-    password: '123456',
+    password: '',
     allowed_tabs: getDefaultTabsForRole('therapist'),
     assigned_treatment_ids: [],
   });
@@ -67,7 +65,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
       color: COLOR_PRESETS[Math.floor(Math.random() * COLOR_PRESETS.length)],
       phone: '',
       email: '',
-      password: '123456',
+      password: '',
       allowed_tabs: getDefaultTabsForRole('therapist'),
       assigned_treatment_ids: treatments.map(t => t.id),
     });
@@ -77,7 +75,6 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
   const openEdit = (member) => {
     setModalMode('edit');
     setSelectedStaff(member);
-    const pass = getStaffPassword(member, clinic);
     const tabs = getStaffAllowedTabs(member, clinic);
     const assignedTreats = getStaffAssignedTreatments(member.id, treatments, clinic).map(t => t.id);
     setFormData({
@@ -87,7 +84,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
       color: member.color || '#059669',
       phone: member.phone || '',
       email: member.email || '',
-      password: pass,
+      password: '', // mevcut şifre okunamaz (bcrypt); boş bırakılırsa değişmez
       allowed_tabs: tabs,
       assigned_treatment_ids: assignedTreats,
     });
@@ -136,10 +133,20 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
       return;
     }
 
+    const newPassword = String(formData.password || '');
+    if (newPassword && newPassword.length < 8) {
+      toast.error('Giriş şifresi en az 8 karakter olmalıdır.', 'Şifre');
+      return;
+    }
+    if (newPassword && !String(formData.email || '').trim()) {
+      toast.error('Giriş şifresi verebilmek için e-posta adresi gereklidir.', 'E-posta');
+      return;
+    }
+
     setSubmitting(true);
     try {
       let targetStaffId = selectedStaff?.id;
-      const { assigned_treatment_ids, ...cleanFormData } = formData;
+      const { assigned_treatment_ids, password: _password, ...cleanFormData } = formData;
 
       if (modalMode === 'add') {
         const payload = {
@@ -150,9 +157,8 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
 
         let { data, error } = await supabase.from('staff').insert([payload]).select();
 
-        // Eğer veritabanında password veya allowed_tabs kolonları henüz eklenmemişse
-        if (error && (error.message?.includes('password') || error.message?.includes('allowed_tabs'))) {
-          delete payload.password;
+        // Eğer veritabanında allowed_tabs kolonu henüz eklenmemişse
+        if (error && error.message?.includes('allowed_tabs')) {
           delete payload.allowed_tabs;
           const retry = await supabase.from('staff').insert([payload]).select();
           data = retry.data;
@@ -174,7 +180,6 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
         // Yedek JSONB senkronizasyonu
         if (targetStaffId) {
           await syncStaffMetaToClinic(clinic, targetStaffId, {
-            password: formData.password,
             allowed_tabs: formData.allowed_tabs
           });
         }
@@ -187,8 +192,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
           .update(payload)
           .eq('id', selectedStaff.id);
 
-        if (error && (error.message?.includes('password') || error.message?.includes('allowed_tabs'))) {
-          delete payload.password;
+        if (error && error.message?.includes('allowed_tabs')) {
           delete payload.allowed_tabs;
           const retry = await supabase
             .from('staff')
@@ -207,11 +211,18 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
 
         // Yedek JSONB senkronizasyonu
         await syncStaffMetaToClinic(clinic, selectedStaff.id, {
-          password: formData.password,
           allowed_tabs: formData.allowed_tabs
         });
 
         toast.success(`"${formData.full_name}" bilgileri güncellendi.`, `${sector.staffSingular} Güncellendi`);
+      }
+
+      if (newPassword && targetStaffId) {
+        try {
+          await axios.put(`${API_URL}/staff/${targetStaffId}/password`, { password: newPassword });
+        } catch (pwErr) {
+          toast.error(pwErr.response?.data?.error || 'Giriş şifresi kaydedilemedi.', 'Şifre');
+        }
       }
 
       // Hizmet / Tedavi Atamalarını Senkronize Et
@@ -278,13 +289,6 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
     }
   };
 
-  const copyPassword = (staffId, pass) => {
-    navigator.clipboard.writeText(pass);
-    setCopiedPassId(staffId);
-    toast.info('Personel başlangıç şifresi panoya kopyalandı.', 'Şifre Kopyalandı');
-    setTimeout(() => setCopiedPassId(null), 2000);
-  };
-
   return (
     <div className="space-y-6">
       <ConfirmModal
@@ -323,7 +327,6 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
           staff.map((member) => {
             const roleInfo = ROLE_MAP[member.role] || ROLE_MAP.therapist;
             const RoleIcon = roleInfo.icon;
-            const staffPass = getStaffPassword(member, clinic);
             const staffTabs = getStaffAllowedTabs(member, clinic);
             const memberTreatments = getStaffAssignedTreatments(member.id, treatments, clinic);
 
@@ -450,27 +453,9 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                         <span>{member.phone}</span>
                       </div>
                     )}
-                    <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
-                      <span className="flex items-center gap-1 font-mono">
-                        <KeyRound size={12} className="text-slate-400" /> Şifre: <strong className="text-slate-700">{visiblePassIds[member.id] ? staffPass : '••••••'}</strong>
-                        <button
-                          type="button"
-                          onClick={() => setVisiblePassIds(prev => ({ ...prev, [member.id]: !prev[member.id] }))}
-                          className="text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer ml-0.5"
-                          title={visiblePassIds[member.id] ? "Şifreyi Gizle" : "Şifreyi Göster"}
-                        >
-                          {visiblePassIds[member.id] ? <EyeOff size={12} /> : <Eye size={12} />}
-                        </button>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => copyPassword(member.id, staffPass)}
-                        className="text-[10px] font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 cursor-pointer"
-                        title="Giriş şifresini kopyala"
-                      >
-                        {copiedPassId === member.id ? <Check size={11} className="text-emerald-600" /> : <Copy size={11} />}
-                        <span>{copiedPassId === member.id ? 'Kopyalandı' : 'Kopyala'}</span>
-                      </button>
+                    <div className="flex items-center gap-1 pt-1 text-[11px] text-slate-500">
+                      <KeyRound size={12} className="text-slate-400" />
+                      <span>{member.email ? 'Panele e-posta ve şifreyle giriş yapar' : 'Giriş için e-posta tanımlı değil'}</span>
                     </div>
                   </div>
                 </div>
@@ -563,12 +548,15 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                   </div>
 
                   <div>
-                    <label className="block text-[12px] font-semibold text-gray-600 mb-1">Başlangıç Şifresi *</label>
+                    <label className="block text-[12px] font-semibold text-gray-600 mb-1">
+                      {modalMode === 'add' ? 'Giriş Şifresi' : 'Yeni Giriş Şifresi'}
+                    </label>
                     <div className="relative">
                       <input
-                        required
                         type={showModalPassword ? "text" : "password"}
-                        placeholder="123456"
+                        minLength={8}
+                        autoComplete="new-password"
+                        placeholder={modalMode === 'add' ? 'En az 8 karakter' : 'Değiştirmek için yazın'}
                         value={formData.password}
                         onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                         className="input-field bg-white font-mono pr-9"

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { supabase } from './supabase';
 import { API_URL } from './api';
+import { storeSession } from './session';
 import { SECTOR_PRESETS } from './sectorUtils';
 
 const LEGACY_DEMO_CLINIC_ID = 'c1111111-1111-1111-1111-111111111111';
@@ -160,56 +161,18 @@ export async function createTenantPatient(clinic, patientPayload) {
     created = res.data;
   }
 
-  if (created?.id && clinic?.id) {
-    try {
-      const ws = { ...getClinicScheduleObj(clinic) };
-      const existingIds = Array.isArray(ws.tenant_patient_ids) ? ws.tenant_patient_ids : [];
-      if (!existingIds.includes(created.id)) {
-        ws.tenant_patient_ids = [...existingIds, created.id];
-        await supabase.from('clinics').update({ working_schedule: ws }).eq('id', clinic.id);
-        clinic.working_schedule = ws;
-        localStorage.setItem('fizyo_clinic', JSON.stringify(clinic));
-      }
-    } catch {}
-  }
-
   return created;
 }
 
 /**
  * Yeni eklenen bir hizmeti kliniğin working_schedule.tenant_treatment_ids listesine kaydeder.
  */
-export async function bindTreatmentToClinic(clinic, treatmentId) {
-  if (!clinic?.id || !treatmentId) return;
-  try {
-    const ws = { ...getClinicScheduleObj(clinic) };
-    const existingIds = Array.isArray(ws.tenant_treatment_ids) ? ws.tenant_treatment_ids : [];
-    if (!existingIds.includes(treatmentId)) {
-      ws.tenant_treatment_ids = [...existingIds, treatmentId];
-      await supabase.from('clinics').update({ working_schedule: ws }).eq('id', clinic.id);
-      clinic.working_schedule = ws;
-      localStorage.setItem('fizyo_clinic', JSON.stringify(clinic));
-    }
-  } catch {}
-}
-
-function slugifyTurkish(text) {
-  const trMap = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', Ç: 'c', Ğ: 'g', İ: 'i', Ö: 'o', Ş: 's', Ü: 'u' };
-  const base = String(text || 'isletme')
-    .split('')
-    .map(ch => trMap[ch] || ch)
-    .join('')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 36);
-  return `${base || 'isletme'}-${Math.floor(1000 + Math.random() * 9000)}`;
-}
+// Faz 1 sonrası hizmetin kliniği treatments.clinic_id ile (token'dan) belirlenir; liste tutmaya gerek yok.
+export async function bindTreatmentToClinic() {}
 
 /**
- * 30 Saniyede Ücretsiz Hesap Açma (Self-Serve Onboarding)
- * Önce Backend API'yi dener; ücretsiz sunucu uyku modundaysa (0 TL maliyet garantisi)
- * anında doğrudan Supabase üzerinden 14 günlük deneme hesabını + 5 varsayılan hizmeti kurar!
+ * 30 saniyede ücretsiz hesap açma (self-serve). Yalnızca backend üzerinden;
+ * başarılı olursa oturum tarayıcıya kaydedilir ve yeni klinik döner.
  */
 export async function registerSelfServeClinic({
   clinic_name,
@@ -224,18 +187,18 @@ export async function registerSelfServeClinic({
   const cleanName = String(clinic_name || '').trim();
   const cleanOwner = String(owner_name || '').trim();
   const cleanPhone = String(phone || '').replace(/\D/g, '').slice(0, 11);
-  const cleanPassword = String(password || '').trim();
+  const cleanPassword = String(password || '');
   const sector = SECTOR_PRESETS[sector_type] ? sector_type : 'fizyoterapi';
-  const preset = SECTOR_PRESETS[sector];
 
   if (!cleanName || !cleanOwner || !cleanEmail || !cleanPassword) {
     throw new Error('Lütfen işletme adı, ad soyad, e-posta ve şifre alanlarını doldurun.');
   }
-  if (cleanPassword.length < 4) {
-    throw new Error('Şifreniz en az 4 karakter olmalıdır.');
+  if (cleanPassword.length < 8) {
+    throw new Error('Şifreniz en az 8 karakter olmalıdır.');
   }
 
-  // 1. Önce hızlıca Backend API'yi dene (3.5 sn timeout ile bekletmeden)
+  // Kayıt yalnızca backend üzerinden yapılır (şifre bcrypt ile saklanır, oturum token'ı döner).
+  // Ücretsiz sunucu uykudaysa ilk istek uzun sürebilir; bu yüzden zaman aşımı geniş tutulur.
   try {
     const res = await axios.post(
       `${API_URL}/auth/register-clinic`,
@@ -248,157 +211,12 @@ export async function registerSelfServeClinic({
         city: city || 'İstanbul',
         sector_type: sector
       },
-      { timeout: 3500 }
+      { timeout: 60000 }
     );
-    if (res.data?.success && res.data?.clinic) {
-      return res.data.clinic;
-    }
+    if (!res.data?.token || !res.data?.clinic) throw new Error('Beklenmeyen sunucu yanıtı.');
+    storeSession(res.data);
+    return res.data.clinic;
   } catch (apiErr) {
-    // Eğer API açıkça mükerrer e-posta hatası döndüyse fırlat
-    if (apiErr.response?.status === 409 || apiErr.response?.status === 400) {
-      throw new Error(apiErr.response?.data?.error || 'Bu e-posta adresi zaten kullanımda.');
-    }
-    // Aksi halde (sunucu uykuda / bağlantı gecikmesi) doğrudan Supabase ile 0 gecikmeyle kur!
+    throw new Error(apiErr.response?.data?.error || apiErr.message || 'Hesap oluşturulamadı. Lütfen tekrar deneyin.');
   }
-
-  // 2. Doğrudan Supabase üzerinden mükerrer e-posta kontrolü
-  const { data: existing } = await supabase
-    .from('clinics')
-    .select('id')
-    .eq('email', cleanEmail)
-    .maybeSingle();
-
-  if (existing) {
-    throw new Error('Bu e-posta adresi ile kayıtlı bir hesap zaten bulunuyor. Lütfen Giriş Yap ekranını kullanın.');
-  }
-
-  const slug = slugifyTurkish(cleanName);
-  const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-  const isPitch = sector === 'hali_saha';
-  const defaultLocations = isPitch
-    ? ['klinik']
-    : (sector === 'berber' || sector === 'guzellik' || sector === 'dis' ? ['klinik'] : ['klinik', 'online']);
-
-  const initialSchedule = {
-    sector_type: sector,
-    trial_ends_at: trialEndsAt,
-    active_days: isPitch ? ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
-    break_enabled: !isPitch,
-    break_start: '12:30',
-    break_end: '13:30',
-    session_locations: defaultLocations,
-    tenant_treatment_ids: [],
-    tenant_patient_ids: []
-  };
-
-  const themeColor = preset.themeColor || '#059669';
-
-  const { data: newClinic, error: clinicErr } = await supabase
-    .from('clinics')
-    .insert([{
-      name: cleanName,
-      slug,
-      owner_name: cleanOwner,
-      phone: cleanPhone,
-      email: cleanEmail,
-      password: cleanPassword,
-      status: 'deneme',
-      plan: 'standart',
-      city: city || 'İstanbul',
-      district: 'Merkez',
-      theme_color: themeColor,
-      work_start_time: isPitch ? '10:00' : '09:00',
-      work_end_time: isPitch ? '23:59' : '19:00',
-      working_days: initialSchedule,
-      working_schedule: initialSchedule
-    }])
-    .select()
-    .single();
-
-  if (clinicErr || !newClinic) {
-    throw new Error(clinicErr?.message || 'Hesap oluşturulurken bir hata oluştu.');
-  }
-
-  // 3. İlk uzman / tesis kaynağı kaydını oluştur
-  const staffFullName = isPitch ? 'Saha 1 (Ana Saha)' : cleanOwner;
-  const staffTitle = isPitch ? 'Açık / Kapalı Saha' : `${preset.businessSingular} Sahibi / ${preset.staffTitle}`;
-
-  let ownerStaffId = null;
-  try {
-    const { data: staffData } = await supabase
-      .from('staff')
-      .insert([{
-        clinic_id: newClinic.id,
-        full_name: staffFullName,
-        email: cleanEmail,
-        phone: cleanPhone || null,
-        role: 'admin',
-        title: staffTitle,
-        color: themeColor,
-        is_active: true,
-        password: cleanPassword
-      }])
-      .select()
-      .single();
-
-    if (staffData?.id) ownerStaffId = staffData.id;
-
-    // Halı saha ise 2. sahayı da örnek kaynak olarak hazırla
-    if (isPitch) {
-      await supabase.from('staff').insert([{
-        clinic_id: newClinic.id,
-        full_name: 'Saha 2 (Kapalı Arena)',
-        role: 'therapist',
-        title: 'Halı Saha',
-        color: '#2563eb',
-        is_active: true
-      }]);
-    }
-  } catch {}
-
-  // 4. Varsayılan 5 sektör hizmetini yükle
-  const sampleServices = Array.isArray(preset.sampleServices) ? preset.sampleServices.slice(0, 5) : [];
-  if (sampleServices.length > 0) {
-    try {
-      const treatmentRows = sampleServices.map(s => ({
-        name: s.name,
-        price: Number(s.price || 500),
-        duration_minutes: Number(s.duration_minutes || 60),
-        ...(ownerStaffId ? { assigned_staff_ids: [ownerStaffId] } : {})
-      }));
-
-      const { data: insertedTreatments } = await supabase
-        .from('treatments')
-        .insert(treatmentRows)
-        .select('id');
-
-      if (Array.isArray(insertedTreatments) && insertedTreatments.length > 0) {
-        const tIds = insertedTreatments.map(t => t.id);
-        const updatedSchedule = { ...initialSchedule, tenant_treatment_ids: tIds };
-        await supabase
-          .from('clinics')
-          .update({ working_schedule: updatedSchedule, working_days: updatedSchedule })
-          .eq('id', newClinic.id);
-        newClinic.working_schedule = updatedSchedule;
-        newClinic.working_days = updatedSchedule;
-      }
-    } catch {}
-  }
-
-  // 5. SuperAdmin panelinden de takip edilebilmesi için kayıt logu bırak
-  try {
-    await supabase.from('demo_requests').insert([{
-      full_name: cleanOwner,
-      clinic_name: cleanName,
-      phone: cleanPhone,
-      email: cleanEmail,
-      city: city || 'İstanbul',
-      plan: '14-gun-deneme',
-      status: 'onaylandi',
-      notes: `[SELF-SERVE ANINDA KAYIT • ${preset.shortLabel}] Hesap otomatik açıldı.`,
-      created_at: new Date().toISOString()
-    }]);
-  } catch {}
-
-  return newClinic;
 }

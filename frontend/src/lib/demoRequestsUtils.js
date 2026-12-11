@@ -63,14 +63,15 @@ export async function saveNewDemoRequest(supabase, reqData) {
     created_at: new Date().toISOString()
   };
 
-  // 1. Try Supabase demo_requests table
+  // 1. Supabase demo_requests tablosu. Anonim kullanıcı yalnızca ekleyebilir (RLS):
+  //    id/admin_notes gönderilmez, eklenen satır geri okunmaz (.select() yok).
   try {
-    const { data, error } = await supabase
+    const { id: _localId, admin_notes: _adminNotes, created_at: _createdAt, ...row } = item;
+    const { error } = await supabase
       .from('demo_requests')
-      .insert([item])
-      .select();
+      .insert([row]);
 
-    if (!error && data) {
+    if (!error) {
       return item;
     }
   } catch {}

@@ -1,6 +1,4 @@
-import { useState } from 'react';
-import axios from 'axios';
-import { API_URL } from '../lib/api';
+import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { Phone, Calendar, Clock, Stethoscope, CheckCircle, ArrowLeft, Search } from 'lucide-react';
 
@@ -10,9 +8,26 @@ const HOURS = [
   '16:00','16:30','17:00','17:30','18:00','18:30','19:00'
 ];
 
+const RPC_ERRORS = {
+  too_many_pending: 'Onay bekleyen 2 talebiniz var. İşletme bunları değerlendirmeden yeni talep oluşturamazsınız.',
+  duplicate_slot: 'Bu tarih ve saat için zaten bekleyen bir talebiniz var.',
+  invalid_slot: 'Geçmiş ya da çok ileri bir tarih seçilemez.',
+  invalid_treatment: 'Seçilen hizmet bu işletmede bulunamadı.',
+  clinic_unavailable: 'İşletme şu anda online randevu kabul etmiyor.'
+};
+
+// Faz 1: Portal yalnızca bağlantıdaki işletme (?clinic=slug) için çalışır ve veritabanına
+// doğrudan değil, yalnızca herkese açık RPC'ler üzerinden erişir (isim maskeli döner).
+function getClinicSlug() {
+  const params = new URLSearchParams(window.location.search);
+  return (params.get('clinic') || params.get('k') || '').trim().toLowerCase();
+}
+
 export default function PatientPortal() {
   const [step, setStep] = useState('phone'); // phone | form | success
   const [phone, setPhone] = useState('');
+  const [clinic, setClinic] = useState(null);
+  const [clinicMissing, setClinicMissing] = useState(false);
   const [patient, setPatient] = useState(null);
   const [treatments, setTreatments] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -26,6 +41,24 @@ export default function PatientPortal() {
     notes: ''
   });
 
+  useEffect(() => {
+    const slug = getClinicSlug();
+    if (!slug) {
+      setClinicMissing(true);
+      return;
+    }
+    (async () => {
+      const { data: c } = await supabase.rpc('public_get_clinic', { p_slug: slug });
+      if (!c) {
+        setClinicMissing(true);
+        return;
+      }
+      setClinic(c);
+      const { data: catalog } = await supabase.rpc('public_clinic_catalog', { p_clinic_id: c.id });
+      setTreatments([...(catalog?.treatments || [])].sort((x, y) => String(x.name).localeCompare(String(y.name), 'tr')));
+    })().catch(() => setClinicMissing(true));
+  }, []);
+
   const handlePhoneSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -34,38 +67,16 @@ export default function PatientPortal() {
       setError('Lütfen geçerli bir telefon numarası giriniz.');
       return;
     }
+    if (!clinic) {
+      setError('İşletme bilgisi yüklenemedi. Lütfen işletmenizin gönderdiği randevu bağlantısını kullanın.');
+      return;
+    }
     setLoading(true);
     try {
-      const last10 = cleaned.slice(-10);
-      const [{ data: allPatients, error: pErr }, { data: trList, error: tErr }] = await Promise.all([
-        supabase.from('patients').select('*').ilike('phone', `%${last10}%`),
-        supabase.from('treatments').select('*').order('name', { ascending: true })
-      ]);
-
-      let matchedPatient = (allPatients || []).find(p => (p.phone || '').replace(/\D/g, '').slice(-10) === last10) || null;
-      let resolvedTreatments = trList || [];
-
-      if ((pErr || !matchedPatient) && !allPatients) {
-        const [patientRes, treatmentsRes] = await Promise.all([
-          axios.get(`${API_URL}/patients/by-phone/${cleaned}`),
-          axios.get(`${API_URL}/treatments`)
-        ]);
-        matchedPatient = patientRes.data;
-        resolvedTreatments = treatmentsRes.data || [];
-      }
-
-      if (!matchedPatient || tErr) {
-        throw new Error('Not found');
-      }
-
-      const { data: pSessions } = await supabase
-        .from('sessions')
-        .select('id, status')
-        .eq('patient_id', matchedPatient.id);
-      const completed = (pSessions || []).filter(s => s.status === 'tamamlandi').length;
-
-      setPatient({ ...matchedPatient, completed_sessions: completed });
-      setTreatments(resolvedTreatments);
+      const { data, error: rpcErr } = await supabase.rpc('public_lookup_by_phone', { p_clinic_id: clinic.id, p_phone: cleaned });
+      if (rpcErr || !data?.found) throw new Error('Not found');
+      const completed = (data.sessions || []).filter(s => s.status === 'tamamlandi').length;
+      setPatient({ full_name: data.masked_name || 'Danışan', phone: cleaned, completed_sessions: completed });
       setStep('form');
     } catch {
       setError('Bu telefon numarasına kayıtlı danışan bulunamadı. Lütfen işletmenizle iletişime geçin.');
@@ -83,21 +94,22 @@ export default function PatientPortal() {
     setError('');
     setSubmitting(true);
     try {
-      const reqPayload = {
-        patient_id: patient.id,
-        treatment_id: form.treatment_id,
-        requested_date: form.requested_date,
-        requested_time: form.requested_time,
-        notes: form.notes,
-        status: 'bekliyor'
-      };
-      const { error: insErr } = await supabase.from('session_requests').insert([reqPayload]);
-      if (insErr) {
-        await axios.post(`${API_URL}/session-requests`, reqPayload);
-      }
+      const { data, error: rpcErr } = await supabase.rpc('public_create_booking_request', {
+        p_clinic_id: clinic.id,
+        p_full_name: patient.full_name,
+        p_phone: patient.phone,
+        p_treatment_id: form.treatment_id,
+        p_therapist_id: null,
+        p_date: form.requested_date,
+        p_time: form.requested_time,
+        p_notes: form.notes || null,
+        p_complaint: null
+      });
+      if (rpcErr) throw rpcErr;
+      if (!data?.ok) throw new Error(RPC_ERRORS[data?.code] || 'Talep oluşturulamadı.');
       setStep('success');
     } catch (err) {
-      setError(err.response?.data?.error || 'Talep oluşturulurken hata oluştu. Lütfen tekrar deneyin.');
+      setError(err.message || 'Talep oluşturulurken hata oluştu. Lütfen tekrar deneyin.');
     } finally {
       setSubmitting(false);
     }
@@ -123,8 +135,17 @@ export default function PatientPortal() {
           <p className="text-sm text-gray-500 mt-1">Online Randevu Talebi</p>
         </div>
 
+        {clinicMissing && (
+          <div className="bg-white rounded-2xl shadow-sm border border-amber-200 p-6 mb-4 text-[13px] text-amber-800">
+            Randevu talebi için lütfen işletmenizin size gönderdiği randevu bağlantısını kullanın.
+          </div>
+        )}
+        {clinic && (
+          <p className="text-center text-[13px] font-semibold text-gray-700 -mt-4 mb-6">{clinic.name}</p>
+        )}
+
         {/* STEP 1: Phone */}
-        {step === 'phone' && (
+        {step === 'phone' && !clinicMissing && (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center">

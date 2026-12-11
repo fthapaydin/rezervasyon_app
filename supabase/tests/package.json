@@ -1,0 +1,12 @@
+{
+  "name": "supabase-migration-tests",
+  "private": true,
+  "type": "module",
+  "description": "Faz 1 migration'larını bellekte çalışan Postgres (PGlite) üzerinde test eder: backfill, RLS, RPC'ler, şifre temizliği.",
+  "scripts": {
+    "test": "node rls.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

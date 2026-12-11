@@ -243,6 +243,26 @@ where coalesce(trim(s.email), '') <> ''
 order by lower(trim(s.email)), s.created_at
 on conflict do nothing;
 
+-- 3c. Personelin e-postası değişince giriş e-postası da değişir; e-posta silinirse giriş kapanır
+create or replace function public.staff_sync_credential_email() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.email is distinct from old.email then
+    if coalesce(trim(new.email), '') = '' then
+      delete from public.app_credentials where staff_id = new.id;
+    else
+      update public.app_credentials
+      set email = lower(trim(new.email)), updated_at = now()
+      where staff_id = new.id;
+    end if;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists staff_sync_credential_email on public.staff;
+create trigger staff_sync_credential_email after update of email on public.staff
+for each row execute function public.staff_sync_credential_email();
+
 -- ---------------------------------------------------------------------
 -- 4. clinics koruması: işletme kendi durumunu, paketini, deneme süresini değiştiremez
 -- ---------------------------------------------------------------------

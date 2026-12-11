@@ -152,8 +152,12 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
 
   const handlePasswordUpdate = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (!passData.newPass || passData.newPass.length < 4) {
-      toast.warning('Yeni şifre en az 4 karakterden oluşmalıdır.', 'Geçersiz Şifre');
+    if (!passData.current) {
+      toast.warning('Lütfen mevcut şifrenizi girin.', 'Mevcut Şifre');
+      return;
+    }
+    if (!passData.newPass || passData.newPass.length < 8) {
+      toast.warning('Yeni şifre en az 8 karakterden oluşmalıdır.', 'Geçersiz Şifre');
       return;
     }
     if (passData.newPass !== passData.confirm) {
@@ -162,12 +166,17 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
     }
     setPassLoading(true);
     try {
-      if (clinic?.id) {
-        const { error: upErr } = await supabase.from('clinics').update({ password: passData.newPass }).eq('id', clinic.id);
-        if (upErr) throw upErr;
-        axios.put(`${API_URL}/clinics/${clinic.id}`, { password: passData.newPass }).catch(() => {});
+      if (clinic?.is_demo_sandbox) {
+        toast.info('Canlı Demo modunda şifre değiştirilemez.', 'Demo Önizleme');
+        return;
       }
-      toast.success('Klinik yönetici şifreniz başarıyla güncellendi.', 'Şifre Değiştirildi');
+      // Şifre backend'de mevcut şifre doğrulanarak bcrypt ile güncellenir
+      try {
+        await axios.put(`${API_URL}/auth/password`, { current_password: passData.current, new_password: passData.newPass });
+      } catch (apiErr) {
+        throw new Error(apiErr.response?.data?.error || 'Şifre güncellenemedi.');
+      }
+      toast.success('Giriş şifreniz başarıyla güncellendi.', 'Şifre Değiştirildi');
       setPassData({ current: '', newPass: '', confirm: '' });
     } catch (err) {
       console.error(err);
