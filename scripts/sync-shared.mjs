@@ -18,6 +18,10 @@ const targets = [
     resolve(root, 'frontend/src/lib/sectorUtils.js'),
     resolve(sibling('fizyo-booking'), 'src/lib/sectorUtils.js'),
   ] },
+  { from: 'shared/sessionLocationUtils.js', to: [
+    resolve(root, 'frontend/src/lib/sessionLocationUtils.js'),
+    resolve(sibling('fizyo-booking'), 'src/lib/sessionLocationUtils.js'),
+  ] },
 ];
 
 const check = process.argv.includes('--check');

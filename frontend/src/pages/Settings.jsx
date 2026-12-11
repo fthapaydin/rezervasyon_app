@@ -10,7 +10,7 @@ import {
 import { useToast } from '../components/ui/Toast';
 import { ALL_DAYS, DAY_FULL_NAMES, TIME_OPTIONS, getClinicSchedule } from '../lib/scheduleUtils';
 import { getClinicLocations } from '../lib/sessionLocationUtils';
-import { SECTOR_LIST, SECTOR_PRESETS, getClinicSectorConfig } from '../lib/sectorUtils';
+import { SECTOR_LIST, SECTOR_PRESETS, getClinicSectorConfig, getClinicModules, MODULES } from '../lib/sectorUtils';
 
 const THEME_COLORS = [
   { name: 'Zümrüt Yeşili', hex: '#059669', bg: 'bg-emerald-600' },
@@ -26,6 +26,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
   const initialSector = getClinicSectorConfig(clinic);
 
   const [sectorType, setSectorType] = useState(initialSector.sectorKey || 'fizyoterapi');
+  const [modules, setModules] = useState(() => getClinicModules(clinic));
   const [customTerms, setCustomTerms] = useState({
     clientSingular: initialSector.customTerms?.clientSingular || '',
     staffSingular: initialSector.customTerms?.staffSingular || '',
@@ -73,6 +74,8 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
 
   const handleSelectSectorPreset = (newSectorKey) => {
     setSectorType(newSectorKey);
+    // Sektör değişince modüller o sektörün varsayılanlarına döner
+    setModules(getClinicModules({ working_days: { sector_type: newSectorKey } }));
     // Özel terimleri sıfırla ki seçilen şablonun terimleri devreye girsin
     setCustomTerms({
       clientSingular: '',
@@ -267,7 +270,8 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         active_days: activeDaysList,
         session_locations: sessionLocations,
         sector_type: sectorType,
-        custom_terms: customTerms
+        custom_terms: customTerms,
+        modules
       };
 
       try {
@@ -297,11 +301,8 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         .single();
 
       if (error) {
-        const fallbackPayload = {
-          ...payload,
-          working_days: activeDaysList
-        };
-        const res = await axios.put(`${API_URL}/clinics/${clinic.id}`, fallbackPayload);
+        // Doğrudan güncelleme olmazsa backend üzerinden dene (aynı ayar nesnesiyle; modüller ve sektör kaybolmasın)
+        const res = await axios.put(`${API_URL}/clinics/${clinic.id}`, payload);
         onClinicUpdated({ ...res.data, working_days: fullSchedule });
       } else if (data) {
         onClinicUpdated(data);
@@ -558,6 +559,40 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
             </div>
           )}
         </div>
+      </div>
+
+      {/* Modüller: işletme yalnızca kullandığı bölümleri görür */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-6">
+        <div className="pb-4 mb-2 border-b border-gray-100">
+          <h3 className="text-[15px] font-semibold text-gray-900">Modüller</h3>
+          <p className="text-[13px] text-gray-500 mt-0.5">
+            Kullanmadığınız bölümleri kapatın; menüden ve ekranlardan kalkar. Verileriniz silinmez, tekrar açtığınızda geri gelir.
+          </p>
+        </div>
+        <ul className="divide-y divide-gray-100">
+          {MODULES.map((m) => {
+            const on = modules[m.key] !== false;
+            return (
+              <li key={m.key} className="flex items-center justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[14px] font-medium text-gray-800">{m.label}</p>
+                  <p className="text-[13px] text-gray-500">{m.description}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={m.label}
+                  onClick={() => setModules((prev) => ({ ...prev, [m.key]: !on }))}
+                  className={`relative w-10 h-6 rounded-full shrink-0 transition-colors cursor-pointer ${on ? 'bg-emerald-600' : 'bg-gray-300'}`}
+                >
+                  <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${on ? 'translate-x-4' : ''}`} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-[12px] text-gray-400 mt-3">Değişiklikler sayfanın üstündeki Kaydet ile uygulanır.</p>
       </div>
 
       {/* 1. Klinik Bilgileri & Marka */}

@@ -8,7 +8,7 @@ export default function LocationSelector({ value = 'klinik', onChange, clinic = 
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <label className="block text-[12px] font-semibold text-slate-700">
-          Seans Hizmet Yeri
+          Yer
         </label>
         <span className="text-[11px] text-slate-400">
           {availableLocations.length} seçenek

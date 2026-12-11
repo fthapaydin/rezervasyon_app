@@ -32,7 +32,7 @@ export default function DiagnosticsModal({ isOpen, onClose, clinic, onRefreshDat
       if (hasError) {
         toast.error('Bazı test senaryolarında hata tespit edildi.');
       } else {
-        toast.success('Tüm özellik testleri başarıyla tamamlandı!');
+        toast.success('Tüm testler geçti.');
       }
     } catch (err) {
       toast.error('Test motoru çalışırken hata oluştu: ' + err.message);
@@ -45,7 +45,7 @@ export default function DiagnosticsModal({ isOpen, onClose, clinic, onRefreshDat
     setSeeding(true);
     try {
       const inserted = await seedDemoTestData(clinic?.id);
-      toast.success(`${inserted?.length || 4} adet gerçekçi test seansı takvime ve raporlara eklendi!`, 'Test Verisi Yüklendi');
+      toast.success(`${inserted?.length || 4} test kaydı eklendi.`, 'Test verisi');
       if (onRefreshData) onRefreshData();
     } catch (err) {
       toast.error(err.message || 'Demo verisi eklenirken hata oluştu');
@@ -58,7 +58,7 @@ export default function DiagnosticsModal({ isOpen, onClose, clinic, onRefreshDat
     setClearing(true);
     try {
       await clearDemoTestData();
-      toast.info('Test seansları sistemden temizlendi.', 'Temizlendi');
+      toast.info('Test kayıtları silindi.', 'Temizlendi');
       if (onRefreshData) onRefreshData();
     } catch (err) {
       toast.error('Temizleme hatası: ' + err.message);
@@ -83,13 +83,13 @@ export default function DiagnosticsModal({ isOpen, onClose, clinic, onRefreshDat
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-slate-900">Sistem & Özellik Otomatik Teşhis Paneli</h2>
+                <h2 className="text-base font-semibold text-slate-900">Sistem testleri</h2>
                 <span className="px-2 py-0.5 text-2xs font-semibold tracking-wider rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Canlı Test
+                  Test
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Roller, tedavi atama, seans kopyalama ve raporlama motorunu canlı test edin.
+                Roller, hizmet atama, kopyalama ve raporlama kontrol edilir.
               </p>
             </div>
           </div>
@@ -110,10 +110,10 @@ export default function DiagnosticsModal({ isOpen, onClose, clinic, onRefreshDat
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors shadow-xs disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${running ? 'animate-spin' : ''}`} />
-              {running ? 'Testler Çalışıyor...' : 'Testleri Tekrar Çalıştır'}
+              {running ? 'Çalışıyor...' : 'Tekrar çalıştır'}
             </button>
             <span className="text-xs text-slate-500">
-              {totalCount > 0 ? `${passedCount}/${totalCount} Test Başarılı` : 'Hazırlanıyor...'}
+              {totalCount > 0 ? `${passedCount}/${totalCount} geçti` : 'Hazırlanıyor...'}
             </span>
           </div>
 
@@ -121,20 +121,20 @@ export default function DiagnosticsModal({ isOpen, onClose, clinic, onRefreshDat
             <button
               onClick={handleSeedData}
               disabled={seeding}
-              title="Takvim ve raporlarda deneme yapabilmeniz için örnek seanslar oluşturur"
+              title="Takvim ve raporlar için örnek kayıtlar oluşturur"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              {seeding ? 'Ekleniyor...' : 'Örnek Test Verisi Ekle'}
+              {seeding ? 'Ekleniyor...' : 'Örnek veri ekle'}
             </button>
             <button
               onClick={handleClearData}
               disabled={clearing}
-              title="Oluşturulan test seanslarını siler"
+              title="Test kayıtlarını siler"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 text-slate-600 text-xs font-medium transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              {clearing ? 'Temizleniyor...' : 'Test Verilerini Temizle'}
+              {clearing ? 'Temizleniyor...' : 'Test verilerini sil'}
             </button>
           </div>
         </div>
@@ -144,12 +144,12 @@ export default function DiagnosticsModal({ isOpen, onClose, clinic, onRefreshDat
           {running && results.length === 0 ? (
             <div className="py-12 text-center text-slate-500">
               <RefreshCw className="w-8 h-8 animate-spin mx-auto text-slate-400 mb-3" />
-              <p className="text-sm font-medium">Özellikler canlı veritabanı ve mantık üzerinde test ediliyor...</p>
-              <p className="text-xs text-slate-400 mt-1">RBAC, tedavi atama, seans kopyalama ve raporlama denetleniyor</p>
+              <p className="text-sm font-medium">Testler çalışıyor...</p>
+              <p className="text-xs text-slate-400 mt-1">Roller, hizmet atama, kopyalama ve raporlama</p>
             </div>
           ) : results.length === 0 ? (
             <div className="py-12 text-center text-slate-400">
-              Henüz test çalıştırılmadı. Yukarıdaki butona basarak başlatın.
+              Henüz test çalıştırılmadı.
             </div>
           ) : (
             results.map((res, idx) => (

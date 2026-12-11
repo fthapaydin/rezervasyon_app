@@ -211,5 +211,17 @@ const after = (await q(`select (select count(*) from clinics where password <> '
 ok(Number(after.c) === 0 && Number(after.s) === 0 && Number(after.m) === 0, '02: düz metin şifreler silindi ' + JSON.stringify(after));
 ok((await q(`select password_hash = extensions.crypt('bsifre1', password_hash) m from app_credentials where email='b@x.com'`))[0].m, '02 sonrası özetle giriş hâlâ doğrulanıyor');
 
+// --- Migration 20261212_01 (modüller) ---
+await db.exec(fs.readFileSync(MIG + '/20261212_01_moduller.sql', 'utf8'));
+await db.exec(fs.readFileSync(MIG + '/20261212_01_moduller.sql', 'utf8'));
+ok(true, 'modüller migration iki kez hatasız çalışıyor');
+const dMod = (await q(`select (current_date+5)::text d`))[0].d;
+const mkMod = () => as('anon', {}, () => q(`select public_create_booking_request($1,$2,$3,$4,$5,$6,$7,$8,$9) j`,
+  [B, 'Modul Test', '05559998877', TB, null, dMod, '11:00', null, null]).then(r => r[0].j));
+await q(`update clinics set working_days = jsonb_set(case when jsonb_typeof(working_days)='object' then working_days else '{}'::jsonb end, '{modules}', '{"online_booking": false}') where id=$1`, [B]);
+ok((await mkMod()).code === 'clinic_unavailable', 'online randevu kapalıyken talep reddedildi');
+await q(`update clinics set working_days = jsonb_set(working_days, '{modules}', '{"online_booking": true}') where id=$1`, [B]);
+ok((await mkMod()).ok, 'online randevu açılınca talep kabul edildi');
+
 console.log(fails ? `\n${fails} TEST BAŞARISIZ` : '\nTÜM TESTLER GEÇTİ');
 process.exit(fails ? 1 : 0);

@@ -29,9 +29,9 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
   const sector = getClinicSectorConfig(clinic);
 
   const ROLE_MAP = {
-    admin:     { label: `${sector.businessSingular} Sahibi / Yönetici`, icon: ShieldCheck, bg: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+    admin:     { label: 'Yönetici', icon: ShieldCheck, bg: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
     therapist: { label: sector.staffSingular,                         icon: Stethoscope,  bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    secretary: { label: 'Sekreterlik / Danışma',                      icon: UserCheck,    bg: 'bg-amber-50 text-amber-700 border-amber-200' },
+    secretary: { label: 'Danışma',                                   icon: UserCheck,    bg: 'bg-amber-50 text-amber-700 border-amber-200' },
   };
 
   const [showModal, setShowModal] = useState(false);
@@ -128,7 +128,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
     e.preventDefault();
     if (!formData.full_name.trim()) return;
     if (clinic?.is_demo_sandbox) {
-      toast.info('Canlı Demo modundasınız. Kendi ekibinizi eklemek için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+      toast.info('Demo modunda değişiklikler kaydedilmez. Kendi hesabınızı açarak devam edebilirsiniz.', 'Demo');
       setShowModal(false);
       return;
     }
@@ -184,7 +184,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
           });
         }
 
-        toast.success(`"${formData.full_name}" ekibe eklendi.`, `${sector.staffSingular} Kaydedildi`);
+        toast.success(`"${formData.full_name}" ekibe eklendi.`, 'Kaydedildi');
       } else {
         const payload = { ...cleanFormData };
         let { error } = await supabase
@@ -214,7 +214,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
           allowed_tabs: formData.allowed_tabs
         });
 
-        toast.success(`"${formData.full_name}" bilgileri güncellendi.`, `${sector.staffSingular} Güncellendi`);
+        toast.success(`"${formData.full_name}" güncellendi.`, 'Güncellendi');
       }
 
       if (newPassword && targetStaffId) {
@@ -248,7 +248,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
       setShowModal(false);
       refresh();
     } catch (err) {
-      toast.error(err.message || 'Personel kaydedilirken hata oluştu.', 'Hata');
+      toast.error(err.message || 'Kayıt sırasında hata oluştu.', 'Hata');
     } finally {
       setSubmitting(false);
     }
@@ -257,7 +257,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
   const confirmDelete = async () => {
     if (!staffToDelete) return;
     if (clinic?.is_demo_sandbox) {
-      toast.info('Canlı Demo modunda örnek personel silinemez.', 'Demo Önizleme');
+      toast.info('Demo modunda örnek kayıtlar silinemez.', 'Demo');
       setShowDeleteModal(false);
       return;
     }
@@ -278,7 +278,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
         }
       }
 
-      toast.success(`"${staffToDelete.full_name}" başarıyla silindi.`, 'Personel Silindi');
+      toast.success(`"${staffToDelete.full_name}" silindi.`, 'Silindi');
       setShowDeleteModal(false);
       setStaffToDelete(null);
       refresh();
@@ -295,8 +295,8 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
         isOpen={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
         onConfirm={confirmDelete}
-        title="Personeli Sil"
-        message={`"${staffToDelete?.full_name}" isimli personeli silmek istediğinize emin misiniz? Bu işlem geri alınamaz.`}
+        title="Ekipten çıkarılsın mı?"
+        message={`"${staffToDelete?.full_name}" silinecek. Bu işlem geri alınamaz.`}
         confirmText="Sil"
         loading={deleting}
       />
@@ -305,7 +305,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <p className="text-[13px] text-gray-500">
-            {sector.staffPlural}inizi ve ekip üyelerinizi ekleyin; kendi e-postalarıyla giriş yapıp sadece yetkili oldukları sekmeleri yönetebilirler.
+            Ekip üyeleri kendi e-postalarıyla giriş yapar ve yalnızca izin verilen bölümleri görür.
           </p>
         </div>
         <button
@@ -313,7 +313,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
           className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-semibold flex items-center gap-2 shadow-sm transition-all cursor-pointer"
         >
           <Plus size={16} />
-          <span>Yeni {sector.staffSingular} Ekle</span>
+          <span>Yeni {sector.staffSingular.toLocaleLowerCase('tr-TR')}</span>
         </button>
       </div>
 
@@ -321,7 +321,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {staff.length === 0 ? (
           <div className="col-span-full bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center text-gray-400">
-            Henüz personel eklenmemiş. Yukarıdaki butondan {sector.staffSingular.toLowerCase()} veya sekreter ekleyebilirsiniz.
+            Henüz ekip üyesi yok.
           </div>
         ) : (
           staff.map((member) => {
@@ -381,7 +381,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                     <span
                       className="w-3.5 h-3.5 rounded-full border border-white shadow-2xs"
                       style={{ backgroundColor: member.color || '#059669' }}
-                      title="Takvim Rengi"
+                      title="Takvim rengi"
                     />
                   </div>
 
@@ -389,10 +389,10 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                   <div className="mb-2.5 py-2 px-3 rounded-xl bg-gray-50/80 border border-gray-100 flex items-center justify-between text-[11px]">
                     <span className="text-gray-500 font-medium flex items-center gap-1.5">
                       <Layers size={13} className="text-slate-500" />
-                      <span>Erişim İzinleri:</span>
+                      <span>Erişim:</span>
                     </span>
                     <span className="font-bold text-slate-700">
-                      {member.role === 'admin' ? 'Tam Yetki (9/9)' : `${staffTabs.length} Sekme`}
+                      {member.role === 'admin' ? 'Tam yetki' : `${staffTabs.length} bölüm`}
                     </span>
                   </div>
 
@@ -402,13 +402,13 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                       <div className="flex items-center justify-between">
                         <span className="text-gray-500 font-medium flex items-center gap-1.5">
                           <Activity size={13} className="text-emerald-600" />
-                          <span>Atanan {sector.servicePlural}:</span>
+                          <span>{sector.servicePlural}:</span>
                         </span>
                         <span className="font-bold text-slate-700">
                           {memberTreatments.length > 0 ? (
-                            `${memberTreatments.length} ${sector.serviceSingular}`
+                            `${memberTreatments.length}`
                           ) : (
-                            <span className="text-amber-600 font-normal">Atama Yok</span>
+                            <span className="text-amber-600 font-normal">Atanmadı</span>
                           )}
                         </span>
                       </div>
@@ -431,7 +431,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                         </div>
                       ) : (
                         <span className="text-[10px] text-gray-400 mt-0.5">
-                          Düzenle ile {sector.serviceSingular.toLowerCase()} atayabilirsiniz
+                          Düzenle ile atama yapabilirsiniz
                         </span>
                       )}
                     </div>
@@ -474,7 +474,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
               <div className="flex items-center gap-2">
                 <Users size={18} className="text-emerald-600" />
                 <h3 className="text-[16px] font-bold text-gray-900">
-                  {modalMode === 'add' ? `Yeni ${sector.staffSingular} Tanımla` : `${sector.staffSingular} Bilgilerini ve Yetkilerini Düzenle`}
+                  {modalMode === 'add' ? `Yeni ${sector.staffSingular.toLocaleLowerCase('tr-TR')}` : `${sector.staffSingular} düzenle`}
                 </h3>
               </div>
               <button
@@ -491,7 +491,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                 <input
                   required
                   type="text"
-                  placeholder={`Örn: ${sector.staffTitle} Ayşe Yılmaz`}
+                  placeholder="Örn: Ayşe Yılmaz"
                   value={formData.full_name}
                   onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
                   className="input-field"
@@ -500,20 +500,20 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Rol (Görev) *</label>
+                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Rol *</label>
                   <select
                     value={formData.role}
                     onChange={(e) => handleRoleChange(e.target.value)}
                     className="input-field bg-white"
                   >
-                    <option value="therapist">{sector.staffSingular} (Kendi takvimi &amp; {sector.clientPlural.toLowerCase()})</option>
-                    <option value="secretary">Sekreterlik / Danışma (Randevu yönetimi)</option>
-                    <option value="admin">{sector.businessSingular} Yöneticisi (Tüm yetkiler)</option>
+                    <option value="therapist">{sector.staffSingular} (kendi takvimi)</option>
+                    <option value="secretary">Danışma (takvim yönetimi)</option>
+                    <option value="admin">Yönetici (tüm yetkiler)</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Unvan / Uzmanlık</label>
+                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Unvan</label>
                   <input
                     type="text"
                     placeholder={`Örn: ${sector.staffTitle}`}
@@ -528,15 +528,15 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
                 <div className="flex items-center gap-2 text-slate-800 font-bold text-[13px]">
                   <KeyRound size={15} className="text-emerald-600" />
-                  <span>Sisteme Giriş Bilgileri</span>
+                  <span>Giriş bilgileri</span>
                 </div>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Personeliniz {sector.businessSingular.toLowerCase()} sistemine giriş yaparken bu e-posta ve şifreyi kullanacaktır. Dilediğinde kendi ekranından şifresini değiştirebilir.
+                  Panele bu e-posta ve şifreyle giriş yapılır. Şifre daha sonra kişinin kendi ekranından değiştirilebilir.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[12px] font-semibold text-gray-600 mb-1">Giriş E-Postası *</label>
+                    <label className="block text-[12px] font-semibold text-gray-600 mb-1">Giriş e-postası *</label>
                     <input
                       required
                       type="email"
@@ -549,7 +549,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
 
                   <div>
                     <label className="block text-[12px] font-semibold text-gray-600 mb-1">
-                      {modalMode === 'add' ? 'Giriş Şifresi' : 'Yeni Giriş Şifresi'}
+                      {modalMode === 'add' ? 'Giriş şifresi' : 'Yeni şifre'}
                     </label>
                     <div className="relative">
                       <input
@@ -565,7 +565,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                         type="button"
                         onClick={() => setShowModalPassword(!showModalPassword)}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1"
-                        title={showModalPassword ? "Şifreyi Gizle" : "Şifreyi Göster"}
+                        title={showModalPassword ? "Şifreyi gizle" : "Şifreyi göster"}
                       >
                         {showModalPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                       </button>
@@ -574,7 +574,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">İletişim Telefonu</label>
+                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Telefon</label>
                   <input
                     type="tel"
                     placeholder="05XXXXXXXXX"
@@ -587,7 +587,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
 
               {/* Calendar Color Picker */}
               <div>
-                <label className="block text-[12px] font-semibold text-gray-600 mb-2">Takvimde {sector.staffSingular} Rengi</label>
+                <label className="block text-[12px] font-semibold text-gray-600 mb-2">Takvim rengi</label>
                 <div className="flex items-center gap-3">
                   {COLOR_PRESETS.map((color) => (
                     <button
@@ -612,10 +612,10 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                     <div>
                       <label className="text-[12px] font-bold text-gray-800 flex items-center gap-1.5">
                         <Activity size={14} className="text-emerald-600" />
-                        <span>Uyguladığı {sector.servicePlural}</span>
+                        <span>Verdiği {sector.servicePlural.toLocaleLowerCase('tr-TR')}</span>
                       </label>
                       <p className="text-[11px] text-gray-400">
-                        Bu {sector.staffSingular.toLowerCase()}in verebileceği {sector.servicePlural.toLowerCase()}i seçin. Randevu alınırken sadece atandığı hizmetlerde listelenir.
+                        Randevu alınırken yalnızca seçilenlerde listelenir.
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -639,7 +639,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
 
                   {treatments.length === 0 ? (
                     <div className="p-3 text-center text-xs text-gray-400 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                      Henüz {sector.serviceSingular.toLowerCase()} tanımlanmamış. {sector.servicePlural} sekmesinden ekleyebilirsiniz.
+                      Henüz kayıt yok. {sector.servicePlural} bölümünden ekleyebilirsiniz.
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -683,10 +683,10 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                   <div>
                     <label className="text-[12px] font-bold text-gray-800 flex items-center gap-1.5">
                       <Shield size={14} className="text-emerald-600" />
-                      <span>Erişebileceği Sekmeler &amp; Sayfalar</span>
+                      <span>Erişebileceği bölümler</span>
                     </label>
                     <p className="text-[11px] text-gray-400">
-                      Personelin sol menüde görebileceği sekmeleri belirleyin.
+                      Menüde görünecek bölümleri seçin.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -749,7 +749,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                   disabled={submitting}
                   className="h-10 px-5 rounded-xl text-[13px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
                 >
-                  {submitting ? 'Kaydediliyor...' : modalMode === 'add' ? `${sector.staffSingular} Ekle` : 'Güncelle'}
+                  {submitting ? 'Kaydediliyor...' : modalMode === 'add' ? 'Ekle' : 'Güncelle'}
                 </button>
               </div>
             </form>

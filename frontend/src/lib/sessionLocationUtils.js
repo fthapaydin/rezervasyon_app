@@ -1,9 +1,10 @@
+// OTOMATİK KOPYA — kaynak: rezervasyon_app/shared/sessionLocationUtils.js. Burada düzenlemeyin.
 // --- Seans Hizmet Yeri / Lokasyon Yardımcı Modülü ---
 
 export const DEFAULT_SESSION_LOCATIONS = [
   { 
     id: 'klinik', 
-    label: 'Klinikte', 
+    label: 'Yerinde', 
     badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
     dotColor: '#059669',
     description: 'Klinik merkezimizde seans'
@@ -100,7 +101,7 @@ export function cleanSessionNotes(notes) {
  */
 export function encodeSessionNotes(userNotes, locationType, label = '') {
   const clean = cleanSessionNotes(userNotes);
-  const tagLabel = label || (locationType === 'evde' ? 'Evde' : locationType === 'uzaktan' ? 'Uzaktan' : locationType === 'klinik' ? 'Klinikte' : locationType);
+  const tagLabel = label || (locationType === 'evde' ? 'Evde' : locationType === 'uzaktan' ? 'Uzaktan' : locationType === 'klinik' ? 'Yerinde' : locationType);
   const tag = `[Yer: ${tagLabel}]`;
   return clean ? `${clean} ${tag}` : tag;
 }
@@ -122,7 +123,7 @@ export function getSessionLocationMeta(locId, clinic = null) {
 
   return {
     id: normalized,
-    label: locId || 'Klinikte',
+    label: locId || 'Yerinde',
     badgeClass: 'bg-slate-100 text-slate-800 border-slate-300 font-semibold',
     dotColor: '#475569',
     description: locId || 'Klinik Seansı'

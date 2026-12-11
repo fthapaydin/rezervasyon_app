@@ -5,8 +5,8 @@ export default function ConfirmModal({
   onClose,
   onConfirm,
   title = 'Emin misiniz?',
-  message = 'Bu işlemi geri alamazsınız. Devam etmek istediğinize emin misiniz?',
-  confirmText = 'Evet, Onayla',
+  message = 'Bu işlem geri alınamaz.',
+  confirmText = 'Onayla',
   cancelText = 'Vazgeç',
   type = 'danger', // 'danger' | 'warning' | 'info'
   isLoading = false

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { QrCode, Printer, Download, Copy, Check, X, Building2, Sparkles, Smartphone } from 'lucide-react';
+import { getClinicSectorConfig } from '../lib/sectorUtils';
 
 export default function QRCodeModal({ clinic, onClose }) {
+  const sector = getClinicSectorConfig(clinic);
   const [copied, setCopied] = useState(false);
   const printRef = useRef(null);
 
@@ -63,8 +65,8 @@ export default function QRCodeModal({ clinic, onClose }) {
             <QrCode size={18} />
           </div>
           <div>
-            <h3 className="text-[16px] font-bold text-gray-900">Masaüstü / Danışma QR Standı</h3>
-            <p className="text-[12px] text-gray-400">Bekleme salonu ve danışma masası için hazır stand</p>
+            <h3 className="text-[16px] font-bold text-gray-900">Randevu QR kodu</h3>
+            <p className="text-[12px] text-gray-400">Yazdırıp masaya ya da girişe koyabilirsiniz</p>
           </div>
         </div>
 
@@ -86,15 +88,15 @@ export default function QRCodeModal({ clinic, onClose }) {
               </div>
             )}
             <div>
-              <h4 className="text-[17px] font-extrabold text-gray-900">{clinic?.name || 'Fizyoterapi Kliniği'}</h4>
-              <p className="text-[11px] text-emerald-700 font-semibold tracking-wide">Online Randevu Standı</p>
+              <h4 className="text-[17px] font-extrabold text-gray-900">{clinic?.name || sector.businessSingular}</h4>
+              <p className="text-[11px] text-emerald-700 font-semibold tracking-wide">Online randevu</p>
             </div>
           </div>
 
           {/* Slogan */}
           <div className="bg-emerald-600 text-white rounded-2xl py-2 px-3 mb-4 shadow-sm">
             <p className="text-[13px] font-bold tracking-tight">
-              Bir Sonraki Seansınızı Beklemeden Alın!
+              Randevunuzu buradan alabilirsiniz
             </p>
           </div>
 
@@ -115,14 +117,14 @@ export default function QRCodeModal({ clinic, onClose }) {
             </div>
             <div className="flex items-center gap-2 text-left bg-white/80 p-1.5 px-2.5 rounded-xl border border-gray-100">
               <Sparkles size={14} className="text-emerald-600 shrink-0" />
-              <span>Müsait saati seçip anında randevu oluşturun.</span>
+              <span>Uygun saati seçip randevunuzu oluşturun.</span>
             </div>
           </div>
 
           {/* Stand Footer */}
           <div className="mt-4 pt-3 border-t border-emerald-100 text-[10px] text-gray-400 font-medium flex items-center justify-between px-2">
             <span>{clinic?.phone || ''}</span>
-            <span>Fizyotim ile Güvenli Randevu</span>
+            <span>Online randevu</span>
           </div>
         </div>
 
@@ -131,16 +133,16 @@ export default function QRCodeModal({ clinic, onClose }) {
           <button
             onClick={handlePrint}
             className="h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm cursor-pointer"
-            title="A5 / Masaüstü Standı Formatında Yazdır"
+            title="Yazdır"
           >
             <Printer size={14} />
-            <span>Yazdır / PDF</span>
+            <span>Yazdır</span>
           </button>
 
           <button
             onClick={handleDownloadImage}
             className="h-10 px-3 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-            title="Sadece QR Kod Görselini İndir"
+            title="Yalnızca QR görselini indir"
           >
             <Download size={14} />
             <span>QR İndir</span>
@@ -151,7 +153,7 @@ export default function QRCodeModal({ clinic, onClose }) {
             className="h-10 px-3 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-800 text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
           >
             {copied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-            <span>{copied ? 'Kopyalandı!' : 'Linki Kopyala'}</span>
+            <span>{copied ? 'Kopyalandı' : 'Bağlantıyı kopyala'}</span>
           </button>
         </div>
       </div>

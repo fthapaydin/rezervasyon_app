@@ -137,7 +137,7 @@ export default function AnnouncementBanner({ onOpenModal }) {
                   onClick={onOpenModal}
                   className="hidden md:inline-flex items-center gap-1 text-[11px] font-bold text-white/90 hover:text-white bg-white/15 hover:bg-white/25 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
                 >
-                  <span>Tümünü Gör</span>
+                  <span>Tümünü gör</span>
                   <ChevronRight size={13} />
                 </button>
               )}
@@ -145,7 +145,7 @@ export default function AnnouncementBanner({ onOpenModal }) {
               <button
                 onClick={() => handleDismiss(item.id)}
                 className="w-6 h-6 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
-                title="Kapat (Bir daha gösterme)"
+                title="Kapat"
               >
                 <X size={13} />
               </button>

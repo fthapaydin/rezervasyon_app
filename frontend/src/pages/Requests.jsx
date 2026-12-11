@@ -51,7 +51,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
   const handleApproveConfirm = async () => {
     if (!approveModal) return;
     if (staff.length > 1 && !selectedTherapistId) {
-      toast.warning(`Lütfen randevuyu yönetecek ${sector.staffSingular.toLowerCase()}i seçiniz.`, `${sector.staffSingular} Seçimi Gerekli`);
+      toast.warning(`Görevli ${sector.staffSingular.toLocaleLowerCase('tr-TR')} seçin.`, 'Seçim gerekli');
       return;
     }
     setProcessing(approveModal.id);
@@ -98,7 +98,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
         }).catch(() => {});
       }
 
-      toast.success(`"${approveModal.patient?.full_name}" randevusu onaylandı ve takvime eklendi.`, 'Randevu Onaylandı');
+      toast.success(`${approveModal.patient?.full_name || 'Talep'}: onaylandı ve takvime eklendi.`, 'Onaylandı');
       setApproveModal(null);
       refresh();
     } catch (err) {
@@ -120,7 +120,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
 
       if (error) throw error;
 
-      toast.info(`"${rejectModal.patient?.full_name}" randevu talebi reddedildi.`, 'Talep Reddedildi');
+      toast.info(`${rejectModal.patient?.full_name || 'Talep'}: reddedildi.`, 'Reddedildi');
       setRejectModal(null);
       setRejectionReason('');
       refresh();
@@ -148,10 +148,10 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
             <p className="text-[13px] font-semibold text-slate-900">
               {pendingCount} onay bekleyen randevu talebi
             </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">Talebi onaylamak veya {sector.staffSingular.toLowerCase()} atamak için inceleyin.</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">İnceleyip onaylayabilir ya da reddedebilirsiniz.</p>
           </div>
           <span className="text-[11px] font-semibold text-slate-700 bg-slate-200/60 px-2 py-0.5 rounded">
-            Yeni Talep
+            Yeni talep
           </span>
         </div>
       )}
@@ -245,7 +245,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
                         className="flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[12px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <Check size={13} />
-                        <span>Onayla &amp; {sector.staffSingular} Ata</span>
+                        <span>Onayla</span>
                       </button>
                       <button
                         onClick={() => { setRejectModal(req); setRejectionReason(''); }}
@@ -270,7 +270,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
           <div className="absolute inset-0 bg-black/40 backdrop-blur-xs" onClick={() => setApproveModal(null)} />
           <div className="relative bg-white rounded-2xl border border-gray-200 shadow-2xl p-6 w-full max-w-md z-10 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100">
-              <h3 className="text-[15px] font-bold text-gray-900">Randevu Onayla &amp; {sector.staffSingular} Belirle</h3>
+              <h3 className="text-[15px] font-bold text-gray-900">Talebi onayla</h3>
               <button onClick={() => setApproveModal(null)} className="text-gray-400 hover:text-gray-600">
                 <X size={17} />
               </button>
@@ -299,7 +299,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
                   onChange={(e) => setSelectedTherapistId(e.target.value)}
                   className="input-field bg-white"
                 >
-                  <option value="">{staff.length > 1 ? `${sector.staffSingular} seçiniz *` : 'Seçim yapılmadı (Varsayılan)'}</option>
+                  <option value="">{staff.length > 1 ? `${sector.staffSingular} seçin` : 'Seçilmedi'}</option>
                   {staff.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.full_name} ({s.title || sector.staffTitle})
@@ -309,7 +309,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
               </div>
 
               <p className="text-[11px] text-gray-400">
-                Onaylandığında {sector.clientSingular.toLowerCase()}a otomatik bildirim iletilir ve seans takvime işlenir.
+                Onaylanınca kayıt takvime eklenir ve bildirim gönderilir.
               </p>
             </div>
 
@@ -327,7 +327,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
                 disabled={processing === approveModal.id}
                 className="h-9 px-5 rounded-xl text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-2xs"
               >
-                {processing === approveModal.id ? 'Onaylanıyor...' : 'Onayla & Bildir'}
+                {processing === approveModal.id ? 'Onaylanıyor...' : 'Onayla'}
               </button>
             </div>
           </div>
@@ -340,7 +340,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
           <div className="absolute inset-0 bg-black/40 backdrop-blur-xs" onClick={() => setRejectModal(null)} />
           <div className="relative bg-white rounded-2xl border border-gray-200 shadow-2xl p-6 w-full max-w-md z-10 animate-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100">
-              <h3 className="text-[15px] font-bold text-gray-900">Randevu Talebini Reddet</h3>
+              <h3 className="text-[15px] font-bold text-gray-900">Talebi reddet</h3>
               <button onClick={() => setRejectModal(null)} className="text-gray-400 hover:text-gray-600">
                 <X size={17} />
               </button>
@@ -348,14 +348,14 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
 
             <div className="space-y-3">
               <p className="text-[13px] text-gray-600">
-                <span className="font-bold">{rejectModal.patient?.full_name}</span> adlı {sector.clientSingular.toLowerCase()}ın talebini reddetmek üzeresiniz.
+                Talep sahibi: <span className="font-bold">{rejectModal.patient?.full_name}</span>
               </p>
 
               <div>
-                <label className="block text-[12px] font-semibold text-gray-600 mb-1">Reddetme Nedeni (İsteğe Bağlı)</label>
+                <label className="block text-[12px] font-semibold text-gray-600 mb-1">Neden (isteğe bağlı)</label>
                 <textarea
                   rows={3}
-                  placeholder={`Örn: O saatte ${sector.businessSingular.toLowerCase()}imiz doludur...`}
+                  placeholder="Örn: Bu saat dolu"
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
                   className="w-full p-3 rounded-xl border border-gray-200 text-[12px] outline-none focus:border-red-500"
@@ -377,7 +377,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
                 disabled={processing === rejectModal.id}
                 className="h-9 px-5 rounded-xl text-[12px] font-semibold text-white bg-red-600 hover:bg-red-700"
               >
-                {processing === rejectModal.id ? 'İşleniyor...' : 'Talebi Reddet'}
+                {processing === rejectModal.id ? 'İşleniyor...' : 'Reddet'}
               </button>
             </div>
           </div>

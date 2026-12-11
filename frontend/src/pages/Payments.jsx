@@ -5,10 +5,13 @@ import { Plus, X, CheckCircle, FileText, AlertCircle, Filter, Sparkles, Layers, 
 import { generatePaymentReceipt, formatPhoneForWhatsApp, createReceiptWhatsAppMessage } from '../lib/pdfGenerator';
 import ReceiptModal from '../components/common/ReceiptModal';
 import { useToast } from '../components/ui/Toast';
+import { getClinicSectorConfig } from '../lib/sectorUtils';
 
 import { API_URL } from '../lib/api';
 
 export default function Payments({ clinic, payments, sessions, patients, staff = [], refresh }) {
+  const sector = getClinicSectorConfig(clinic);
+  const sessLower = sector.sessionSingular.toLocaleLowerCase('tr-TR');
   const { toast } = useToast();
   const [showForm, setShowForm] = useState(false);
   const [activeFilter, setActiveFilter] = useState('all'); // 'all' | 'debtors'
@@ -74,8 +77,8 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
     const pTherapist = pSession?.therapist?.full_name 
       ? pSession.therapist 
       : (staff.find(st => st.id === pSession?.therapist_id) || {
-          full_name: clinic?.owner_name || 'Klinik Yetkilisi',
-          title: 'Uzman / Hekim'
+          full_name: clinic?.owner_name || 'Yetkili',
+          title: sector.staffTitle
         });
     return {
       ...p,
@@ -93,13 +96,13 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
     const cleanPhone = formatPhoneForWhatsApp(fullP.patient?.phone);
     if (!cleanPhone) {
       setSelectedReceiptPayment(fullP);
-      toast.warning('Hastanın telefon numarası eksik. Lütfen açılan panelden numarayı giriniz.');
+      toast.warning('Telefon numarası eksik. Açılan pencereden ekleyebilirsiniz.');
       return;
     }
     const msg = createReceiptWhatsAppMessage(fullP, clinic);
     const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
     window.open(waUrl, '_blank');
-    toast.success(`${fullP.patient?.full_name || 'Hastaya'} WhatsApp makbuzu açıldı!`);
+    toast.success('WhatsApp makbuz mesajı açıldı.');
   };
 
   const handleQuickPdf = (p, e) => {
@@ -107,7 +110,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
     const fullP = resolvePaymentDetails(p);
     try {
       generatePaymentReceipt(fullP, clinic);
-      toast.success('Kurumsal PDF makbuzu indirildi.');
+      toast.success('PDF makbuz indirildi.');
     } catch (err) {
       console.error('PDF indirme hatası:', err);
       toast.error('PDF oluşturulurken hata oluştu.');
@@ -117,16 +120,16 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.patient_id) {
-      toast.warning('Lütfen bir hasta seçin.');
+      toast.warning(`${sector.clientSingular} seçin.`);
       return;
     }
     const enteredAmount = Number(formData.amount);
     if (!enteredAmount || enteredAmount <= 0) {
-      toast.warning('Lütfen geçerli bir ödeme tutarı girin.');
+      toast.warning('Geçerli bir tutar girin.');
       return;
     }
     if (clinic?.is_demo_sandbox) {
-      toast.info('Canlı Demo modundasınız. Kendi tahsilatlarınızı kaydetmek için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+      toast.info('Demo modunda değişiklikler kaydedilmez. Kendi hesabınızı açarak devam edebilirsiniz.', 'Demo');
       setShowForm(false);
       return;
     }
@@ -175,7 +178,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
         }
 
         if (paymentRows.length === 0) {
-          throw new Error('Tahsilat atanabilecek açık seans bulunamadı.');
+          throw new Error(`Ödenmemiş ${sessLower} bulunamadı.`);
         }
 
         // Doğrudan Supabase ile batch insert
@@ -187,8 +190,8 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
         }
 
         toast.success(
-          `${enteredAmount.toLocaleString('tr-TR')} ₺ tutarındaki toplu tahsilat başarıyla kaydedildi (${paymentRows.length} seans kapatıldı).`,
-          'Toplu Ödeme Alındı'
+          `${enteredAmount.toLocaleString('tr-TR')} ₺ kaydedildi. Kapatılan kayıt: ${paymentRows.length}.`,
+          'Ödeme alındı'
         );
       } else {
         // TEKİL SEANS TAHSİLATI
@@ -205,14 +208,14 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
           await axios.post(`${API_URL}/payments`, { ...payload, clinic_id: clinic?.id });
         }
 
-        toast.success(`${enteredAmount.toLocaleString('tr-TR')} ₺ tutarındaki tahsilat kaydedildi.`, 'Ödeme Alındı');
+        toast.success(`${enteredAmount.toLocaleString('tr-TR')} ₺ kaydedildi.`, 'Ödeme alındı');
       }
 
       setShowForm(false);
       setFormData({ patient_id: '', session_id: '', amount: '', payment_method: 'Nakit', installments: 1 });
       refresh();
     } catch (err) {
-      toast.error(err.message || 'Ödeme kaydedilirken hata oluştu', 'Hata');
+      toast.error(err.message || 'Ödeme kaydedilemedi.', 'Hata');
     } finally {
       setSubmitting(false);
     }
@@ -227,11 +230,11 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
         <div className="flex flex-wrap items-center gap-4 sm:gap-6">
           <div>
             <div className="flex items-center gap-1.5">
-              <p className="text-[12px] text-gray-400 font-medium">Toplam Tahsilat</p>
+              <p className="text-[12px] text-gray-400 font-medium">Toplam tahsilat</p>
               <button
                 type="button"
                 onClick={toggleHideFinancials}
-                title={hideFinancials ? "Tutarları Göster" : "Tutarları Gizle"}
+                title={hideFinancials ? "Tutarları göster" : "Tutarları gizle"}
                 className="text-gray-400 hover:text-gray-600 transition-colors cursor-pointer"
               >
                 {hideFinancials ? <EyeOff size={13} /> : <Eye size={13} />}
@@ -243,7 +246,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
           </div>
           <div className="hidden sm:block w-px h-8 bg-gray-200"></div>
           <div>
-            <p className="text-[12px] text-gray-400 font-medium">Toplam Alacak (Kalan)</p>
+            <p className="text-[12px] text-gray-400 font-medium">Kalan alacak</p>
             <p className={`text-xl font-bold text-red-500 ${hideFinancials ? 'font-mono tracking-wider' : ''}`}>
               {hideFinancials ? '•••• ₺' : `${totalDebt.toLocaleString('tr-TR')} ₺`}
             </p>
@@ -273,7 +276,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
               showForm ? 'bg-slate-100 text-slate-600 hover:bg-slate-200' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-2xs'
             }`}
           >
-            {showForm ? 'İptal' : '+ Tahsilat Gir'}
+            {showForm ? 'İptal' : '+ Tahsilat'}
           </button>
         </div>
       </div>
@@ -281,10 +284,10 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
       {/* Form */}
       {showForm && (
         <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-gray-200/80 p-5 md:p-6">
-          <h3 className="text-[14px] font-semibold text-gray-800 mb-4">Yeni Tahsilat</h3>
+          <h3 className="text-[14px] font-semibold text-gray-800 mb-4">Yeni tahsilat</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className="block text-[12px] font-medium text-gray-500 mb-1.5">Hasta <span className="text-red-400">*</span></label>
+              <label className="block text-[12px] font-medium text-gray-500 mb-1.5">{sector.clientSingular} <span className="text-red-400">*</span></label>
               <select 
                 required 
                 className="input-field" 
@@ -307,7 +310,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
               >
                 <option value="">Seçiniz...</option>
                 {debtors.length === 0 ? (
-                  <option value="" disabled>Borcu olan hasta bulunmuyor</option>
+                  <option value="" disabled>Borcu olan kayıt yok</option>
                 ) : (
                   debtors.map(d => (
                     <option key={d.id} value={d.id}>
@@ -319,7 +322,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
             </div>
             <div className="sm:col-span-2">
               <label className="block text-[12px] font-medium text-gray-500 mb-1.5">
-                Seans / Ödeme Türü <span className="text-red-400">*</span>
+                {sector.sessionSingular} <span className="text-red-400">*</span>
               </label>
               <select 
                 required 
@@ -352,10 +355,10 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                   }
                 }}
               >
-                <option value="">Önce hasta seçin...</option>
+                <option value="">Önce {sector.clientSingular.toLocaleLowerCase('tr-TR')} seçin</option>
                 {selectedDebtor && (
                   <option value="all" className="font-bold text-emerald-800 bg-emerald-50">
-                    Tüm Seanslar (Toplu Ödeme — Kalan Borç: {selectedDebtor.debt.toLocaleString('tr-TR')} ₺)
+                    Tümü (toplu ödeme, kalan borç: {selectedDebtor.debt.toLocaleString('tr-TR')} ₺)
                   </option>
                 )}
                 {sessions
@@ -369,7 +372,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
 
                     return (
                       <option key={s.id} value={s.id} disabled={isFullyPaid}>
-                        {new Date(s.session_date).toLocaleDateString('tr-TR')} — {s.treatment?.name || 'Seans'} {isFullyPaid ? '(Tamamen Ödendi)' : `(Kalan: ${sRemaining.toLocaleString('tr-TR')} ₺)`}
+                        {new Date(s.session_date).toLocaleDateString('tr-TR')} — {s.treatment?.name || sector.sessionSingular} {isFullyPaid ? '(ödendi)' : `(Kalan: ${sRemaining.toLocaleString('tr-TR')} ₺)`}
                       </option>
                     );
                   })}
@@ -379,7 +382,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-800 bg-emerald-50/80 px-2.5 py-1 rounded-lg border border-emerald-200/80">
                   <Sparkles size={13} className="text-emerald-600 shrink-0" />
                   <span>
-                    <strong>Toplu Ödeme Modu:</strong> Girilen {Number(formData.amount || selectedDebtor.debt).toLocaleString('tr-TR')} ₺ tutar hastanın {unpaidPatientSessions.length} açık seansına sırayla dağıtılarak kapatılacaktır.
+                    <strong>Toplu ödeme:</strong> {Number(formData.amount || selectedDebtor.debt).toLocaleString('tr-TR')} ₺, ödenmemiş {unpaidPatientSessions.length} kayda tarih sırasıyla dağıtılır.
                   </span>
                 </div>
               )}
@@ -396,22 +399,22 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
               />
             </div>
             <div>
-              <label className="block text-[12px] font-medium text-gray-500 mb-1.5">Ödeme Yöntemi <span className="text-red-400">*</span></label>
+              <label className="block text-[12px] font-medium text-gray-500 mb-1.5">Ödeme yöntemi <span className="text-red-400">*</span></label>
               <select className="input-field" value={formData.payment_method} onChange={e => set('payment_method', e.target.value)}>
                 <option value="Nakit">Nakit</option>
-                <option value="Kredi Kartı">Kredi Kartı</option>
+                <option value="Kredi Kartı">Kredi kartı</option>
                 <option value="Havale/EFT">Havale / EFT</option>
               </select>
             </div>
             <div>
               <label className="block text-[12px] font-medium text-gray-500 mb-1.5">Taksit</label>
               <select className="input-field" value={formData.installments} onChange={e => set('installments', parseInt(e.target.value) || 1)}>
-                <option value="1">Peşin / Tek Çekim</option>
-                <option value="2">2 Taksit</option>
-                <option value="3">3 Taksit</option>
-                <option value="4">4 Taksit</option>
-                <option value="6">6 Taksit</option>
-                <option value="12">12 Taksit</option>
+                <option value="1">Tek çekim</option>
+                <option value="2">2 taksit</option>
+                <option value="3">3 taksit</option>
+                <option value="4">4 taksit</option>
+                <option value="6">6 taksit</option>
+                <option value="12">12 taksit</option>
               </select>
             </div>
           </div>
@@ -432,11 +435,11 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
               <thead>
                 <tr className="border-b border-gray-100">
                   <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Tarih</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Hasta</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">{sector.clientSingular}</th>
                   <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Hizmet</th>
                   <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Yöntem</th>
                   <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Tutar</th>
-                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Makbuz & Paylaş</th>
+                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Makbuz</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -464,7 +467,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                         <button 
                           type="button"
                           onClick={(e) => handleQuickWhatsApp(p, e)}
-                          title="WhatsApp ile Makbuz Gönder"
+                          title="WhatsApp ile makbuz gönder"
                           className="h-8 w-8 rounded-lg bg-[#25D366]/10 hover:bg-[#25D366] text-[#25D366] hover:text-white transition-all flex items-center justify-center cursor-pointer border border-[#25D366]/20 shadow-2xs"
                         >
                           <MessageSquare size={13} />
@@ -472,7 +475,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                         <button 
                           type="button"
                           onClick={(e) => handleQuickPdf(p, e)}
-                          title="Kurumsal PDF Makbuzu İndir"
+                          title="PDF makbuz indir"
                           className="h-8 w-8 rounded-lg bg-slate-100 hover:bg-slate-900 text-slate-600 hover:text-white transition-all flex items-center justify-center cursor-pointer border border-slate-200 shadow-2xs"
                         >
                           <FileDown size={13} />
@@ -480,11 +483,11 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                         <button 
                           type="button"
                           onClick={() => setSelectedReceiptPayment(p)}
-                          title="Makbuz Detayı & Paylaşım Paneli"
+                          title="Makbuz ayrıntısı"
                           className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-600 text-emerald-800 hover:text-white text-[12px] font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
                         >
                           <FileText size={13} />
-                          <span>Makbuz & Paylaş</span>
+                          <span>Makbuz</span>
                         </button>
                       </div>
                     </td>
@@ -501,24 +504,24 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
             <table className="w-full min-w-[600px]">
               <thead>
                 <tr className="border-b border-gray-100">
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Hasta</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">{sector.clientSingular}</th>
                   <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Telefon</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Seans Sayısı</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Toplam Tutar</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">{sector.sessionSingular} sayısı</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Toplam tutar</th>
                   <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Ödenen</th>
-                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Kalan Borç</th>
+                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Kalan borç</th>
                   <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">İşlem</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {debtors.length === 0 && (
-                  <tr><td colSpan={7} className="px-5 py-12 text-center text-[13px] text-gray-400">Harika! Borcu olan hasta bulunmuyor.</td></tr>
+                  <tr><td colSpan={7} className="px-5 py-12 text-center text-[13px] text-gray-400">Borcu olan kayıt yok.</td></tr>
                 )}
                 {debtors.map(d => (
                   <tr key={d.id} className="hover:bg-gray-50/60 transition-colors">
                     <td className="px-5 py-3.5 text-[13px] font-semibold text-gray-800">{d.full_name}</td>
                     <td className="px-5 py-3.5 text-[13px] text-gray-500">{d.phone}</td>
-                    <td className="px-5 py-3.5 text-[13px] text-gray-600">{d.sessionCount} seans</td>
+                    <td className="px-5 py-3.5 text-[13px] text-gray-600">{d.sessionCount}</td>
                     <td className="px-5 py-3.5 text-[13px] font-medium text-gray-700">{d.totalCost.toLocaleString('tr-TR')} ₺</td>
                     <td className="px-5 py-3.5 text-[13px] font-medium text-emerald-600">{d.paid.toLocaleString('tr-TR')} ₺</td>
                     <td className="px-5 py-3.5 text-right">
@@ -540,10 +543,10 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
                           className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 shadow-2xs"
-                          title="Tüm kalan borcu toplu kapatmak için tahsilat formunu açar"
+                          title="Kalan borcun tamamı için tahsilat formunu açar"
                         >
                           <Sparkles size={12} />
-                          <span>Toplu Kapat ({d.debt.toLocaleString('tr-TR')} ₺)</span>
+                          <span>Tümünü kapat ({d.debt.toLocaleString('tr-TR')} ₺)</span>
                         </button>
                         <button
                           type="button"
@@ -568,9 +571,9 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
                           className="h-7 px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer"
-                          title="Tek bir seans tahsilatı girmek için formu açar"
+                          title="Tek kayıt için tahsilat formunu açar"
                         >
-                          Tek Seans
+                          Tek {sessLower}
                         </button>
                       </div>
                     </td>

@@ -3,7 +3,7 @@ import { Inbox, Plus } from 'lucide-react';
 export default function EmptyState({
   icon: Icon = Inbox,
   title = 'Kayıt bulunamadı',
-  description = 'Henüz burada listelenecek bir kayıt bulunmuyor.',
+  description = 'Henüz kayıt yok.',
   actionText,
   onAction,
   iconColor = 'text-emerald-600',

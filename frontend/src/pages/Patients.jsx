@@ -14,7 +14,7 @@ import { API_URL } from '../lib/api';
 import { getSessionLocation, cleanSessionNotes, encodeSessionNotes } from '../lib/sessionLocationUtils';
 import LocationSelector, { LocationBadge } from '../components/common/LocationSelector';
 import { 
-  getClinicSectorConfig, calculateBMI, buildDirectWhatsAppUrl, formatAppointmentWhatsAppText 
+  getClinicSectorConfig, calculateBMI, buildDirectWhatsAppUrl, formatAppointmentWhatsAppText, isModuleEnabled 
 } from '../lib/sectorUtils';
 import { createTenantPatient } from '../lib/tenantIsolation';
 
@@ -29,6 +29,7 @@ export default function Patients({ clinic, patients, sessions, payments = [], st
 // ─── Patient List ────────────────────────────────────────
 function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
   const sector = getClinicSectorConfig(clinic);
+  const packagesOn = isModuleEnabled(clinic, 'packages');
   const { toast } = useToast();
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState('');
@@ -49,7 +50,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
     // Strict phone validation & Duplicate check
     const cleanedPhone = formData.phone.replace(/\D/g, '');
     if (cleanedPhone.length < 10 || cleanedPhone.length > 11) {
-      toast.warning('Lütfen geçerli bir telefon numarası giriniz (10 veya 11 haneli sayı, Örn: 05XXXXXXXXX).', 'Geçersiz Telefon');
+      toast.warning('Geçerli bir telefon numarası girin (10 ya da 11 hane, örn. 05XXXXXXXXX).', 'Telefon');
       return;
     }
 
@@ -57,8 +58,8 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
     const existingWithPhone = patients.find(p => p.phone && p.phone.replace(/\D/g, '').slice(-10) === last10);
     if (existingWithPhone) {
       toast.error(
-        `Bu telefon numarası (${cleanedPhone}) zaten "${existingWithPhone.full_name}" adlı ${sector.clientSingular.toLowerCase()}a aittir. Aynı numarayla mükerrer kayıt oluşturulamaz.`,
-        'Mükerrer Telefon Uyarısı'
+        `Bu numara (${cleanedPhone}) zaten kayıtlı: ${existingWithPhone.full_name}.`,
+        'Aynı numara'
       );
       return;
     }
@@ -66,7 +67,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
     setSubmitting(true);
     try {
       if (clinic?.is_demo_sandbox) {
-        toast.info('Canlı Demo modundasınız. Kendi verilerinizi kalıcı kaydetmek için 30 saniyede ücretsiz hesap açabilirsiniz.', 'Demo Önizleme');
+        toast.info('Demo modunda değişiklikler kaydedilmez. Kendi hesabınızı açarak devam edebilirsiniz.', 'Demo');
         setShowForm(false);
         return;
       }
@@ -76,13 +77,13 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
         age: formData.age ? parseInt(formData.age, 10) : null,
         total_sessions: parseInt(formData.total_sessions, 10) || 10
       });
-      toast.success(`"${formData.full_name}" başarıyla kaydedildi.`, `${sector.clientSingular} Eklendi`);
+      toast.success(`"${formData.full_name}" kaydedildi.`, 'Kaydedildi');
       setShowForm(false);
       setFormData({ full_name: '', phone: '', email: '', age: '', gender: '', address: '', complaint: '', total_sessions: 10, notes: '' });
       refresh();
     } catch (err) {
       const errorMsg = err.response?.data?.error || err.message || 'Kayıt sırasında hata oluştu';
-      toast.error(errorMsg, 'Kayıt Hatası');
+      toast.error(errorMsg, 'Hata');
     } finally {
       setSubmitting(false);
     }
@@ -110,7 +111,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input 
             type="text" 
-            placeholder={`${sector.clientSingular} adı, telefon veya ${sector.complaintLabel.toLowerCase()} ara...`} 
+            placeholder={`Ad, telefon ya da ${sector.complaintLabel.toLocaleLowerCase('tr-TR')} ara`} 
             value={search} 
             onChange={e => setSearch(e.target.value)}
             className="w-full h-10 pl-9 pr-4 rounded-xl border border-gray-200 bg-white text-[13px] placeholder:text-gray-400 focus:border-slate-800 focus:ring-1 focus:ring-slate-800 transition-all shadow-2xs" 
@@ -129,8 +130,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
       {/* Form */}
       {showForm && (
         <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-gray-200/80 p-5 md:p-6 shadow-sm animate-in fade-in duration-200">
-          <h3 className="text-[15px] font-bold text-gray-800 mb-1">Yeni {sector.clientSingular} Kaydı</h3>
-          <p className="text-[12px] text-gray-400 mb-5">İletişim bilgilerini ve seans planlamasını tanımlayın.</p>
+          <h3 className="text-[15px] font-bold text-gray-800 mb-5">Yeni kayıt: {sector.clientSingular}</h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="sm:col-span-2">
@@ -139,7 +139,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
             </div>
 
             <div>
-              <label className="block text-[12px] font-semibold text-gray-600 mb-1.5">Telefon (10-11 Hane) <span className="text-red-500">*</span></label>
+              <label className="block text-[12px] font-semibold text-gray-600 mb-1.5">Telefon <span className="text-red-500">*</span></label>
               <input 
                 required 
                 type="tel" 
@@ -192,8 +192,9 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
               <input type="text" placeholder={sector.complaintPlaceholder || 'Açıklama / tanı...'} value={formData.complaint} className="input-field" onChange={e => set('complaint', e.target.value)} />
             </div>
 
+            {packagesOn && (
             <div>
-              <label className="block text-[12px] font-semibold text-gray-600 mb-1.5">Planlanan Seans Sayısı</label>
+              <label className="block text-[12px] font-semibold text-gray-600 mb-1.5">Planlanan {sector.sessionSingular.toLocaleLowerCase('tr-TR')} sayısı</label>
               <input 
                 type="number" 
                 min={1} 
@@ -206,12 +207,13 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
                 }} 
               />
             </div>
+            )}
           </div>
 
           <div className="flex justify-end mt-5 gap-2">
             <button type="button" onClick={() => setShowForm(false)} className="h-9 px-4 rounded-xl text-[13px] font-medium text-gray-600 bg-gray-100 hover:bg-gray-200">Vazgeç</button>
             <button type="submit" disabled={submitting} className="h-9 px-5 rounded-xl text-[13px] font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 shadow-2xs">
-              {submitting ? 'Kaydediliyor...' : `${sector.clientSingular} Kaydet`}
+              {submitting ? 'Kaydediliyor...' : 'Kaydet'}
             </button>
           </div>
         </form>
@@ -224,16 +226,16 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
             <thead>
               <tr className="border-b border-gray-100 bg-slate-50/60">
                 <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">{sector.clientSingular}</th>
-                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">İletişim &amp; WhatsApp</th>
+                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">İletişim</th>
                 <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">{sector.complaintLabel}</th>
-                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Seans İlerlemesi</th>
+                {packagesOn && <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">İlerleme</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-5 py-12 text-center text-[13px] text-gray-400">
-                    {search ? `Eşleşen ${sector.clientSingular.toLowerCase()} bulunamadı.` : `Henüz ${sector.clientSingular.toLowerCase()} kaydı yok.`}
+                  <td colSpan={packagesOn ? 4 : 3} className="px-5 py-12 text-center text-[13px] text-gray-400">
+                    {search ? 'Sonuç bulunamadı.' : 'Henüz kayıt yok.'}
                   </td>
                 </tr>
               )}
@@ -273,7 +275,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
                             rel="noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition-all cursor-pointer shrink-0"
-                            title="Tek Tıkla WhatsApp Aç"
+                            title="WhatsApp'ta aç"
                           >
                             <MessageCircle size={14} />
                           </a>
@@ -291,6 +293,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
                       )}
                     </td>
 
+                    {packagesOn && (
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2.5">
                         <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden max-w-[90px]">
@@ -307,6 +310,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
                         )}
                       </div>
                     </td>
+                    )}
                   </tr>
                 );
               })}
@@ -321,6 +325,10 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
 // ─── Patient Detail ────────────────────────────────────
 function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = [], allPayments = [], staff = [], treatments = [], clinic = null }) {
   const sector = getClinicSectorConfig(clinic);
+  const sessLower = sector.sessionSingular.toLocaleLowerCase('tr-TR');
+  const packagesOn = isModuleEnabled(clinic, 'packages');
+  const paymentsOn = isModuleEnabled(clinic, 'payments');
+  const recordsOn = isModuleEnabled(clinic, 'client_records');
   const { toast } = useToast();
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -427,13 +435,13 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
   const handleCopySubmit = async (e) => {
     e.preventDefault();
     if (!copyDate || !copyTime) {
-      toast.warning('Lütfen randevu tarihi ve saati seçiniz.');
+      toast.warning('Tarih ve saat seçin.');
       return;
     }
 
     const todayStr = new Date().toISOString().split('T')[0];
     if (copyDate < todayStr) {
-      toast.warning('Geçmiş bir tarihe randevu kopyalanamaz.', 'Geçmiş Tarih Engeli');
+      toast.warning('Geçmiş bir tarihe kopyalanamaz.', 'Geçmiş tarih');
       return;
     }
 
@@ -449,10 +457,10 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
           .neq('status', 'iptal');
 
         if (conflicts && conflicts.length > 0) {
-          const conflictingName = conflicts[0]?.patient?.full_name || 'Başka bir danışan';
+          const conflictingName = conflicts[0]?.patient?.full_name || 'başka bir kayıt';
           toast.warning(
-            `Seçilen saatte bu uzmanın zaten bir randevusu var (${conflictingName}). Lütfen farklı bir saat seçiniz.`,
-            'Saat Çakışması'
+            `Seçilen saat dolu (${conflictingName}). Başka bir saat seçin.`,
+            'Çakışma'
           );
           setCopying(false);
           return;
@@ -474,15 +482,15 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       if (insertErr) throw insertErr;
 
       toast.success(
-        `"${patient.full_name}" için ${formatTurkishDate(copyDate)} saat ${copyTime} randevusu başarıyla oluşturuldu.`,
-        'Randevu Kopyalandı'
+        `${formatTurkishDate(copyDate)} ${copyTime} için kayıt oluşturuldu.`,
+        'Kopyalandı'
       );
       setCopyModalSession(null);
       await fetchPatientDetail();
       if (refresh) refresh();
     } catch (err) {
       console.error('Randevu kopyalama hatası:', err);
-      toast.error(err.message || 'Randevu kopyalanırken hata oluştu.', 'Hata');
+      toast.error(err.message || 'Kopyalanamadı.', 'Hata');
     } finally {
       setCopying(false);
     }
@@ -503,7 +511,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
     e.preventDefault();
     const count = parseInt(addedSessions, 10);
     if (!count || count <= 0) {
-      toast.warning('Lütfen en az 1 seans giriniz.', 'Geçersiz Seans');
+      toast.warning('En az 1 girin.', 'Geçersiz sayı');
       return;
     }
 
@@ -515,7 +523,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       const newRemaining = Math.max(0, newTotal - currentCompleted);
 
       const dateStr = new Date().toLocaleDateString('tr-TR');
-      const logLine = `[${dateStr}] +${count} seans paketi tanımlandı${packageNote ? ` (${packageNote})` : ''}.`;
+      const logLine = `[${dateStr}] +${count} ${sessLower} eklendi${packageNote ? ` (${packageNote})` : ''}.`;
       const updatedNotes = patient.notes ? `${patient.notes}\n${logLine}` : logLine;
 
       const { error: pErr } = await supabase
@@ -529,15 +537,15 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       if (pErr) throw pErr;
 
       toast.success(
-        `+${count} seans başarıyla eklendi. Yeni toplam: ${newTotal} seans (Kullanılabilir: ${newRemaining})`,
-        'Paket Yenilendi'
+        `+${count} eklendi. Yeni toplam: ${newTotal}, kalan: ${newRemaining}.`,
+        'Paket güncellendi'
       );
       setRenewModalOpen(false);
       await fetchPatientDetail();
       if (refresh) refresh();
     } catch (err) {
       console.error('Paket yenileme hatası:', err);
-      toast.error(err.message || 'Seans paketi eklenirken bir hata oluştu.', 'Hata');
+      toast.error(err.message || 'Paket eklenemedi.', 'Hata');
     } finally {
       setRenewing(false);
     }
@@ -605,7 +613,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
   const handleSaveClinicalNotes = async () => {
     if (clinic?.is_demo_sandbox) {
-      toast.info('Canlı Demo modundasınız. Ölçümleri kalıcı kaydetmek için 30 saniyede kendi ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+      toast.info('Demo modunda değişiklikler kaydedilmez. Kendi hesabınızı açarak devam edebilirsiniz.', 'Demo');
       return;
     }
     setSavingClinical(true);
@@ -615,7 +623,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       const finalNotes = `${cleanExistingNotes}\n\n[CLINICAL_DATA]${clinicalPayload}[/CLINICAL_DATA]`.trim();
 
       await supabase.from('patients').update({ notes: finalNotes }).eq('id', patient.id);
-      toast.success('Klinik değerlendirme ve ölçüm verileri başarıyla kaydedildi.', 'Klinik Kayıt Güncellendi');
+      toast.success('Kaydedildi.', 'Kaydedildi');
       await fetchPatientDetail();
     } catch (err) {
       toast.error(err.message || 'Ölçüm verileri kaydedilemedi.', 'Hata');
@@ -627,13 +635,13 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (clinic?.is_demo_sandbox) {
-      toast.info('Canlı Demo modundasınız. Kendi kayıtlarınızı düzenlemek için 30 saniyede ücretsiz hesap açabilirsiniz.', 'Demo Önizleme');
+      toast.info('Demo modunda değişiklikler kaydedilmez. Kendi hesabınızı açarak devam edebilirsiniz.', 'Demo');
       setShowEditModal(false);
       return;
     }
     const cleanedPhone = editData.phone.replace(/\D/g, '');
     if (cleanedPhone.length < 10 || cleanedPhone.length > 11) {
-      toast.warning('Lütfen geçerli bir telefon numarası giriniz (Örn: 05XXXXXXXXX).', 'Geçersiz Telefon');
+      toast.warning('Geçerli bir telefon numarası girin (örn. 05XXXXXXXXX).', 'Telefon');
       return;
     }
 
@@ -641,8 +649,8 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
     const conflictPatient = allPatients.find(p => p.id !== id && p.phone && p.phone.replace(/\D/g, '').slice(-10) === last10);
     if (conflictPatient) {
       toast.error(
-        `Bu telefon numarası (${cleanedPhone}) zaten "${conflictPatient.full_name}" adlı başka bir ${sector.clientSingular.toLowerCase()}a aittir.`,
-        'Mükerrer Telefon Uyarısı'
+        `Bu numara (${cleanedPhone}) zaten kayıtlı: ${conflictPatient.full_name}.`,
+        'Aynı numara'
       );
       return;
     }
@@ -664,7 +672,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       if (supaErr) {
         await axios.put(`${API_URL}/patients/${id}`, payload);
       }
-      toast.success(`${sector.clientSingular} bilgileri güncellendi.`, 'Başarılı');
+      toast.success('Bilgiler güncellendi.', 'Güncellendi');
       setShowEditModal(false);
       fetchPatientDetail();
       refresh();
@@ -678,7 +686,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
   const handleDeletePatient = async () => {
     if (!patient) return;
     if (clinic?.is_demo_sandbox) {
-      toast.info('Canlı Demo modunda örnek veriler silinemez. Kendi hesabınızı 30 saniyede ücretsiz açabilirsiniz.', 'Demo Önizleme');
+      toast.info('Demo modunda örnek kayıtlar silinemez.', 'Demo');
       setShowDeleteModal(false);
       return;
     }
@@ -691,12 +699,12 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       if (delErr) {
         await axios.delete(`${API_URL}/patients/${id}`);
       }
-      toast.success(`"${patient.full_name}" ve tüm geçmiş kayıtları silindi.`, `${sector.clientSingular} Silindi`);
+      toast.success(`"${patient.full_name}" ve geçmiş kayıtları silindi.`, 'Silindi');
       setShowDeleteModal(false);
       refresh();
       onBack();
     } catch (err) {
-      toast.error(err.response?.data?.error || err.message || 'Silme işlemi sırasında hata oluştu.', 'Silme Başarısız');
+      toast.error(err.response?.data?.error || err.message || 'Silinemedi.', 'Hata');
       setDeleting(false);
     }
   };
@@ -721,7 +729,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
   const directWaUrl = buildDirectWhatsAppUrl(
     patient.phone,
-    `Merhaba Sayın ${patient.full_name},\n${clinic?.name || sector.businessSingular} bünyesindeki seans planınız hakkında iletişime geçiyoruz.`
+    `Merhaba Sayın ${patient.full_name},\n${clinic?.name || sector.businessSingular} olarak randevularınız hakkında yazıyoruz.`
   );
 
   return (
@@ -729,7 +737,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       {/* Header Bar with Action & PDF Buttons */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <button onClick={onBack} className="h-9 px-3.5 rounded-xl text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer shadow-2xs">
-          ← {sector.clientPlural} Listesine Dön
+          ← Listeye dön
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -740,15 +748,17 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-[12px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-colors cursor-pointer"
           >
             <MessageCircle size={14} />
-            <span>WhatsApp Aç</span>
+            <span>WhatsApp</span>
           </a>
+          {packagesOn && (
           <button 
             onClick={openRenewPackageModal}
             className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-[12px] font-semibold text-white bg-slate-900 hover:bg-slate-800 shadow-2xs transition-colors cursor-pointer"
           >
             <Plus size={13} />
-            <span>+ Seans / Paket Ekle</span>
+            <span>Paket ekle</span>
           </button>
+          )}
           <button 
             onClick={() => {
               setEditData(patient);
@@ -771,20 +781,20 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             className="flex items-center gap-1.5 h-9 px-3 rounded-xl text-[12px] font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
           >
             <FileText size={13} className="text-slate-500" />
-            <span>Seans Raporu PDF</span>
+            <span>{sector.sessionSingular} raporu (PDF)</span>
           </button>
           <button 
             onClick={() => generatePatientSummary(patient, sessions, payments, clinic)}
             className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-[12px] font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
           >
             <Printer size={13} className="text-slate-500" />
-            <span>Özet PDF</span>
+            <span>Özet (PDF)</span>
           </button>
         </div>
       </div>
 
       {/* ─── Paket Seansları Tamamlandı Uyarı Bannerı ─── */}
-      {remaining <= 0 && (
+      {packagesOn && remaining <= 0 && (
         <div className="p-4 sm:p-5 rounded-2xl bg-slate-900 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-800 shadow-2xs">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-slate-800 text-emerald-400 border border-slate-700 flex items-center justify-center shrink-0">
@@ -793,14 +803,14 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="text-[14px] font-bold tracking-tight">
-                  Paket Seansları Tamamlandı ({completedCount}/{totalPlanned})
+                  Paket tamamlandı ({completedCount}/{totalPlanned})
                 </h4>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  Dönem Sonu
+                  Dönem sonu
                 </span>
               </div>
               <p className="text-[12px] text-slate-400 mt-0.5">
-                {sector.clientSingular}ın bu dönemki seans hakkı bitti. Yeni dönem seanslarını tanımlamak için butona tıklayın.
+                Bu dönemin hakları kullanıldı. Devam için yeni paket ekleyebilirsiniz.
               </p>
             </div>
           </div>
@@ -810,7 +820,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             className="flex items-center gap-1.5 h-9 px-4 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-bold text-[12px] transition-colors shrink-0 cursor-pointer shadow-2xs self-end sm:self-auto"
           >
             <Plus size={14} />
-            <span>+ Yeni Paket / Seans Ekle</span>
+            <span>Yeni paket</span>
           </button>
         </div>
       )}
@@ -832,7 +842,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                   className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold hover:bg-emerald-100 transition-colors"
                 >
                   <MessageCircle size={12} />
-                  <span>WhatsApp Hattı</span>
+                  <span>WhatsApp</span>
                 </a>
               </div>
               {patient.complaint && (
@@ -853,35 +863,42 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
         {/* Quick stats with Debt Status */}
         <div className="border-t border-gray-100 grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
+          {packagesOn && (
           <div className="px-5 py-4 text-center relative group">
-            <p className="text-[11px] text-gray-400 font-semibold tracking-wider mb-1">Planlanan Seans</p>
-            <p className="text-xl font-black text-gray-900">{totalPlanned} Seans</p>
+            <p className="text-[11px] text-gray-400 font-semibold tracking-wider mb-1">Planlanan</p>
+            <p className="text-xl font-black text-gray-900">{totalPlanned}</p>
             <button
               type="button"
               onClick={openRenewPackageModal}
               className="text-[11px] text-emerald-600 hover:text-emerald-700 font-bold underline cursor-pointer mt-0.5 inline-block"
             >
-              + Paket Ekle
+              + Paket ekle
             </button>
           </div>
-          <Stat label="Tamamlanan" value={`${completedCount} Seans`} />
+          )}
+          <Stat label="Tamamlanan" value={`${completedCount}`} />
+          {packagesOn && (
           <Stat 
-            label="Kalan Seans" 
-            value={`${remaining} Seans`} 
+            label="Kalan" 
+            value={`${remaining}`} 
             highlight={remaining > 0} 
             danger={remaining === 0} 
-            subtitle={remaining === 0 ? 'Paket Doldu' : `Tamamlanma: %${pct}`} 
+            subtitle={remaining === 0 ? 'Paket doldu' : `Tamamlanma: %${pct}`} 
           />
+          )}
+          {paymentsOn && (
           <Stat 
-            label="Kalan Bakiye / Borç" 
+            label="Kalan borç" 
             value={`${balanceDebt.toLocaleString('tr-TR')} ₺`} 
             danger={balanceDebt > 0} 
-            subtitle={`Tahsil Edilen: ${totalPaid.toLocaleString('tr-TR')} ₺`}
+            subtitle={`Tahsil edilen: ${totalPaid.toLocaleString('tr-TR')} ₺`}
           />
+          )}
         </div>
       </div>
 
       {/* ─── YENİ: Sektöre Özel Klinik Değerlendirme & Ölçümler Modülü (SOAP Notes / Intake) ─── */}
+      {recordsOn && (
       <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
@@ -890,10 +907,10 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             </div>
             <div>
               <h3 className="text-[14px] font-bold text-slate-900">
-                {sector.badge} — Klinik Ölçüm &amp; Değerlendirme
+                Ölçüm ve notlar
               </h3>
               <p className="text-[11px] text-slate-400">
-                {sector.clientSingular}ın seans takibinde kullanılacak klinik parametreleri ve ölçüm geçmişini güncelleyin.
+                {sector.badge}
               </p>
             </div>
           </div>
@@ -905,7 +922,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             className="h-8.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-[12px] transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
           >
             <Check size={13} />
-            <span>{savingClinical ? 'Kaydediliyor...' : 'Ölçümleri Kaydet'}</span>
+            <span>{savingClinical ? 'Kaydediliyor...' : 'Kaydet'}</span>
           </button>
         </div>
 
@@ -958,7 +975,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             {/* Dinamik VKİ Rozeti */}
             {bmiResult && (
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-[12px]">
-                <span className="text-slate-600 font-medium">Hesaplanan Vücut Kitle İndeksi (VKİ):</span>
+                <span className="text-slate-600 font-medium">Vücut kitle indeksi (VKİ):</span>
                 <div className="flex items-center gap-2">
                   <span className="font-mono font-black text-slate-900 text-sm">{bmiResult.bmi} kg/m²</span>
                   <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${bmiResult.color}`}>
@@ -1095,6 +1112,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
           </div>
         )}
       </div>
+      )}
 
       {/* Edit Patient Modal */}
       {showEditModal && editData && (
@@ -1102,7 +1120,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
           <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={() => setShowEditModal(false)} />
           <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl p-6 overflow-hidden max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-5">
-              <h3 className="text-[16px] font-bold text-gray-800">{sector.clientSingular} Bilgilerini Düzenle</h3>
+              <h3 className="text-[16px] font-bold text-gray-800">{sector.clientSingular} düzenle</h3>
               <button onClick={() => setShowEditModal(false)} className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center">
                 <X size={15} className="text-gray-500" />
               </button>
@@ -1189,8 +1207,9 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                   />
                 </div>
 
+                {packagesOn && (
                 <div>
-                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Planlanan Seans Sayısı</label>
+                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Planlanan {sessLower} sayısı</label>
                   <input
                     type="number"
                     min={1}
@@ -1200,6 +1219,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                     className="input-field font-bold text-emerald-700"
                   />
                 </div>
+                )}
 
                 <div className="sm:col-span-2">
                   <label className="block text-[12px] font-semibold text-gray-600 mb-1">Notlar</label>
@@ -1225,7 +1245,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                   disabled={submitting}
                   className="h-9 px-5 rounded-xl text-[13px] font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 shadow-sm"
                 >
-                  {submitting ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
+                  {submitting ? 'Kaydediliyor...' : 'Kaydet'}
                 </button>
               </div>
             </form>
@@ -1239,9 +1259,9 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
         onClose={() => setShowDeleteModal(false)}
         onConfirm={handleDeletePatient}
         isLoading={deleting}
-        title={`${sector.clientSingular}ı Silmek İstediğinize Emin misiniz?`}
-        message={`"${patient?.full_name}" isimli ${sector.clientSingular.toLowerCase()}ı ve bu kayda ait TÜM randevu geçmişini silmek üzeresiniz. Bu işlem geri alınamaz.`}
-        confirmText={`Evet, ${sector.clientSingular}ı Sil`}
+        title="Kayıt silinsin mi?"
+        message={`"${patient?.full_name}" ve tüm geçmiş kayıtları silinecek. Bu işlem geri alınamaz.`}
+        confirmText="Sil"
         cancelText="Vazgeç"
         type="danger"
       />
@@ -1250,20 +1270,20 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h3 className="text-[14px] font-bold text-slate-900">Seans Geçmişi &amp; Randevular</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">Seansları haftaya aynı güne tek tıkla kopyalayabilir veya WhatsApp ile hatırlatma iletebilirsiniz.</p>
+            <h3 className="text-[14px] font-bold text-slate-900">{sector.sessionPlural}</h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">Kayıtları başka bir tarihe kopyalayabilir ya da WhatsApp ile hatırlatabilirsiniz.</p>
           </div>
-          <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">{sessions.length} seans</span>
+          <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">{sessions.length} kayıt</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[650px]">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold text-slate-400 tracking-wider">
                 <th className="text-left px-5 py-3">#</th>
-                <th className="text-left px-5 py-3">Tarih &amp; Gün</th>
+                <th className="text-left px-5 py-3">Tarih</th>
                 <th className="text-left px-5 py-3">Saat</th>
                 <th className="text-left px-5 py-3">{sector.serviceSingular}</th>
-                <th className="text-left px-5 py-3">Hizmet Yeri</th>
+                <th className="text-left px-5 py-3">Yer</th>
                 <th className="text-left px-5 py-3">{sector.staffSingular}</th>
                 <th className="text-left px-5 py-3">Durum</th>
                 <th className="text-right px-5 py-3">İşlemler</th>
@@ -1273,7 +1293,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
               {sessions.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-5 py-8 text-center text-slate-400">
-                    Kayıtlı seans bulunmuyor.
+                    Kayıtlı {sessLower} yok.
                   </td>
                 </tr>
               ) : (
@@ -1287,7 +1307,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                       {s.session_time?.substring(0, 5)}
                     </td>
                     <td className="px-5 py-3.5 text-slate-700 font-medium">
-                      {s.treatment?.name || 'Genel Seans'}
+                      {s.treatment?.name || '-'}
                     </td>
                     <td className="px-5 py-3.5">
                       <LocationBadge location={getSessionLocation(s)} />
@@ -1313,7 +1333,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                         </span>
                       ) : s.status === 'iptal' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                          İptal Edildi
+                          İptal edildi
                         </span>
                       ) : s.status === 'gelmedi' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
@@ -1330,7 +1350,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                         <button
                           onClick={() => openCopyModal(s)}
                           className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium transition-colors cursor-pointer shadow-2xs"
-                          title="Bu seansı haftaya aynı güne veya istediğiniz tarihe kopyalar"
+                          title="Başka bir tarihe kopyala"
                         >
                           <Copy size={11} className="text-slate-500" />
                           <span>Kopyala</span>
@@ -1342,7 +1362,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                               sendWhatsAppReminder(patientSession);
                             }}
                             className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition-colors cursor-pointer"
-                            title="WhatsApp Randevu Hatırlatması Gönder"
+                            title="WhatsApp ile hatırlat"
                           >
                             <MessageCircle size={12} className="text-emerald-600" />
                             <span>WhatsApp</span>
@@ -1365,8 +1385,8 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
           <div className="relative bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg p-6 overflow-hidden max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
               <div>
-                <h3 className="text-[15px] font-bold text-slate-900">Randevuyu Kopyala</h3>
-                <p className="text-[11px] text-slate-400 mt-0.5">{patient.full_name} için seans kopyalanıyor</p>
+                <h3 className="text-[15px] font-bold text-slate-900">Kopyala</h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">{patient.full_name}</p>
               </div>
               <button
                 onClick={() => setCopyModalSession(null)}
@@ -1379,7 +1399,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             <form onSubmit={handleCopySubmit} className="space-y-4 text-[13px]">
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[12px] space-y-1">
                 <div className="flex items-center justify-between font-semibold text-slate-800">
-                  <span className="text-[11px] tracking-wider text-slate-400 font-bold">Kopyalanacak Kaynak Seans</span>
+                  <span className="text-[11px] tracking-wider text-slate-400 font-bold">Kaynak</span>
                   <span className="text-slate-600 font-medium">{copyModalSession.treatment?.name}</span>
                 </div>
                 <p className="text-slate-700">
@@ -1389,16 +1409,16 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-[12px] font-semibold text-slate-700">Hedef Randevu Tarihi *</label>
-                  <span className="text-[11px] text-emerald-700 font-medium">Varsayılan: Haftaya Aynı Gün</span>
+                  <label className="text-[12px] font-semibold text-slate-700">Yeni tarih *</label>
+                  <span className="text-[11px] text-emerald-700 font-medium">Varsayılan: bir hafta sonra</span>
                 </div>
 
                 <div className="grid grid-cols-4 gap-1.5 mb-2">
                   {[
-                    { weeks: 1, label: '+1 Hafta (Önerilen)' },
-                    { weeks: 2, label: '+2 Hafta' },
-                    { weeks: 3, label: '+3 Hafta' },
-                    { weeks: 4, label: '+4 Hafta' },
+                    { weeks: 1, label: '+1 hafta' },
+                    { weeks: 2, label: '+2 hafta' },
+                    { weeks: 3, label: '+3 hafta' },
+                    { weeks: 4, label: '+4 hafta' },
                   ].map(btn => {
                     const btnTargetDate = addDays(copyModalSession.session_date, btn.weeks * 7);
                     const isSelected = copyDate === btnTargetDate;
@@ -1433,7 +1453,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
               </div>
 
               <div>
-                <label className="block text-[12px] font-semibold text-slate-700 mb-1.5">Hedef Randevu Saati *</label>
+                <label className="block text-[12px] font-semibold text-slate-700 mb-1.5">Yeni saat *</label>
                 <div className="flex flex-wrap gap-1.5 mb-2">
                   {['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00'].map(t => (
                     <button
@@ -1468,7 +1488,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                     onChange={e => setCopyTherapistId(e.target.value)}
                     className="input-field text-[12px] bg-white"
                   >
-                    <option value="">{sector.staffSingular} seçiniz...</option>
+                    <option value="">{sector.staffSingular} seçin</option>
                     {staffList.map(st => (
                       <option key={st.id} value={st.id}>{st.full_name} ({st.title || sector.staffTitle})</option>
                     ))}
@@ -1482,7 +1502,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                     onChange={e => setCopyTreatmentId(e.target.value)}
                     className="input-field text-[12px] bg-white"
                   >
-                    <option value="">{sector.serviceSingular} seçiniz...</option>
+                    <option value="">{sector.serviceSingular} seçin</option>
                     {treatmentList.map(tr => (
                       <option key={tr.id} value={tr.id}>{tr.name} {tr.price ? `(₺${tr.price})` : ''}</option>
                     ))}
@@ -1509,7 +1529,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                   disabled={copying}
                   className="h-9 px-5 rounded-xl text-[12px] font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer shadow-2xs"
                 >
-                  {copying ? 'Kopyalanıyor...' : 'Randevuyu Kopyala & Kaydet'}
+                  {copying ? 'Kopyalanıyor...' : 'Kopyala'}
                 </button>
               </div>
             </form>
@@ -1525,14 +1545,14 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             
             <div className="flex items-center justify-between pb-3.5 border-b border-gray-100 mb-5">
               <div>
-                <h3 className="text-base font-bold text-gray-900">Yeni {sector.serviceSingular} Paketi Tanımla</h3>
-                <p className="text-[12px] text-gray-500 mt-0.5">{patient.full_name} için seans hakkı ekleyin</p>
+                <h3 className="text-base font-bold text-gray-900">Paket ekle</h3>
+                <p className="text-[12px] text-gray-500 mt-0.5">{patient.full_name}</p>
               </div>
               <button 
                 onClick={() => setRenewModalOpen(false)} 
                 className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center cursor-pointer text-xs font-semibold"
               >
-                
+                <X size={14} />
               </button>
             </div>
 
@@ -1540,7 +1560,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             {sector.suggestedPackages && sector.suggestedPackages.length > 0 && (
               <div className="mb-5 space-y-2">
                 <span className="text-[11px] font-bold text-slate-400 tracking-wider block">
-                  {sector.badge} — Önerilen Paketler
+                  Önerilen paketler
                 </span>
                 <div className="grid grid-cols-1 gap-2">
                   {sector.suggestedPackages.map((pkg, idx) => (
@@ -1555,7 +1575,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                           {pkg.name}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {pkg.sessions} Seans · {pkg.discountLabel}
+                          {pkg.sessions} {sessLower} · {pkg.discountLabel}
                         </div>
                       </div>
                       <span className="font-mono font-bold text-slate-800 text-[13px]">
@@ -1569,17 +1589,17 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
             <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200/80 rounded-xl mb-5 text-center">
               <div>
-                <span className="text-[10px] font-bold text-slate-400 block">Mevcut Toplam</span>
-                <span className="text-base font-black text-slate-800 font-mono block mt-0.5">{totalPlanned} Seans</span>
+                <span className="text-[10px] font-bold text-slate-400 block">Mevcut toplam</span>
+                <span className="text-base font-black text-slate-800 font-mono block mt-0.5">{totalPlanned}</span>
               </div>
               <div>
                 <span className="text-[10px] font-bold text-slate-400 block">Tamamlanan</span>
-                <span className="text-base font-black text-slate-800 font-mono block mt-0.5">{completedCount} Seans</span>
+                <span className="text-base font-black text-slate-800 font-mono block mt-0.5">{completedCount}</span>
               </div>
               <div className="rounded-lg bg-white border border-slate-200/90 py-1">
-                <span className="text-[10px] font-bold text-slate-400 block">Şu Anki Kalan</span>
+                <span className="text-[10px] font-bold text-slate-400 block">Kalan</span>
                 <span className={`text-base font-black font-mono block mt-0.5 ${remaining === 0 ? 'text-rose-600 font-bold' : 'text-slate-900'}`}>
-                  {remaining} Seans
+                  {remaining}
                 </span>
               </div>
             </div>
@@ -1587,7 +1607,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             <form onSubmit={handleRenewPackageSubmit} className="space-y-4">
               <div>
                 <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
-                  Eklenecek Seans Sayısı <span className="text-rose-500">*</span>
+                  Eklenecek {sessLower} sayısı <span className="text-rose-500">*</span>
                 </label>
                 
                 <div className="flex flex-wrap gap-2 mb-2.5">
@@ -1602,7 +1622,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                           : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
                       }`}
                     >
-                      +{num} Seans {num === 8 ? '(Standart Paket)' : ''}
+                      +{num}
                     </button>
                   ))}
                 </div>
@@ -1617,17 +1637,17 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                     onChange={e => setAddedSessions(Math.max(1, parseInt(e.target.value, 10) || 1))}
                     className="w-full h-11 px-3.5 rounded-xl border border-gray-200 text-[15px] font-bold font-mono outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800"
                   />
-                  <span className="text-[13px] font-medium text-gray-500 whitespace-nowrap">Seans</span>
+                  <span className="text-[13px] font-medium text-gray-500 whitespace-nowrap">{sessLower}</span>
                 </div>
               </div>
 
               <div>
                 <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
-                  Dönem / Paket Notu (İsteğe Bağlı)
+                  Paket notu (isteğe bağlı)
                 </label>
                 <input
                   type="text"
-                  placeholder="Örn: 2. Dönem Devam Paketi"
+                  placeholder="Örn: 2. dönem"
                   value={packageNote}
                   onChange={e => setPackageNote(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-gray-200 text-[13px] outline-none focus:border-slate-800 focus:ring-1 focus:ring-slate-800"
@@ -1635,17 +1655,17 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-900 text-white border border-slate-800 shadow-2xs space-y-1.5">
-                <span className="text-[10px] font-bold text-slate-400 tracking-wider block">Güncelleme Sonrası Durum</span>
+                <span className="text-[10px] font-bold text-slate-400 tracking-wider block">Sonrasında</span>
                 <div className="flex items-center justify-between text-[13px]">
-                  <span className="text-slate-300">Yeni Toplam Seans:</span>
+                  <span className="text-slate-300">Yeni toplam:</span>
                   <span className="font-bold font-mono text-white text-base">
-                    {totalPlanned + (parseInt(addedSessions, 10) || 0)} Seans
+                    {totalPlanned + (parseInt(addedSessions, 10) || 0)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[13px] pt-1.5 border-t border-slate-800">
-                  <span className="text-emerald-400 font-semibold">Yeni Kullanılabilir Kalan:</span>
+                  <span className="text-emerald-400 font-semibold">Yeni kalan:</span>
                   <span className="font-black font-mono text-emerald-400 text-lg">
-                    {remaining + (parseInt(addedSessions, 10) || 0)} Seans
+                    {remaining + (parseInt(addedSessions, 10) || 0)}
                   </span>
                 </div>
               </div>
@@ -1663,7 +1683,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                   disabled={renewing}
                   className="flex items-center gap-2 h-10 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[13px] font-bold transition-colors shadow-sm cursor-pointer disabled:opacity-50"
                 >
-                  {renewing ? 'Tanımlanıyor...' : `+ ${parseInt(addedSessions, 10) || 0} Seansı Onayla ve Tanımla`}
+                  {renewing ? 'Tanımlanıyor...' : `+${parseInt(addedSessions, 10) || 0} ekle`}
                 </button>
               </div>
             </form>

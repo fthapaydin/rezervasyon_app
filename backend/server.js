@@ -1143,8 +1143,20 @@ const DEFAULT_SECTOR_SERVICES = {
     { name: 'Aylık Abone Takım Maç Saati', price: 2000, duration_minutes: 60 },
     { name: '8x8 Büyük Saha Maç Rezervasyonu', price: 2800, duration_minutes: 60 },
     { name: 'Kurumsal Turnuva & Hakemli Maç', price: 3500, duration_minutes: 60 }
+  ],
+  kort: [
+    { name: 'Kort Kiralama (60 dk)', price: 900, duration_minutes: 60 },
+    { name: 'Kort Kiralama – Işıklı (60 dk)', price: 1100, duration_minutes: 60 },
+    { name: 'Özel Ders (60 dk)', price: 1500, duration_minutes: 60 },
+    { name: 'Grup Dersi (90 dk)', price: 700, duration_minutes: 90 }
+  ],
+  genel: [
+    { name: 'Standart Hizmet (30 dk)', price: 500, duration_minutes: 30 },
+    { name: 'Uzun Hizmet (60 dk)', price: 900, duration_minutes: 60 },
+    { name: 'Ön Görüşme (15 dk)', price: 0, duration_minutes: 15 }
   ]
 };
+// Not: Bu liste shared/sectorUtils.js içindeki sampleServices ile aynı tutulmalı.
 
 const SECTOR_STAFF_TITLES = {
   fizyoterapi: 'Klinik Sahibi / Baş Fzt.',
@@ -1155,7 +1167,9 @@ const SECTOR_STAFF_TITLES = {
   dis: 'Klinik Sahibi / Dt.',
   dil_konusma: 'Merkez Sahibi / Uzm. DKT',
   berber: 'Salon Sahibi / Baş Usta',
-  hali_saha: 'Açık / Kapalı Saha'
+  hali_saha: 'Açık / Kapalı Saha',
+  kort: 'Tesis Sorumlusu',
+  genel: 'İşletme Sahibi'
 };
 
 const VALID_SECTORS = Object.keys(DEFAULT_SECTOR_SERVICES);

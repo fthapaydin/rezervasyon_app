@@ -33,7 +33,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
     e.preventDefault();
     if (!formData.name.trim()) return;
     if (clinic?.is_demo_sandbox) {
-      toast.info('Canlı Demo modundasınız. Kendi hizmetlerinizi kaydetmek için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+      toast.info('Demo modunda değişiklikler kaydedilmez. Kendi hesabınızı açarak devam edebilirsiniz.', 'Demo');
       setShowForm(false);
       return;
     }
@@ -77,7 +77,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
           }
         }
 
-        toast.success(`"${formData.name}" ${sector.serviceSingular.toLowerCase()}i güncellendi.`, `${sector.serviceSingular} Güncellendi`);
+        toast.success(`"${formData.name}" güncellendi.`, 'Güncellendi');
       } else {
         // 1. Doğrudan Supabase ile ekle
         let { data, error } = await supabase
@@ -111,7 +111,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
           savedTreatmentId = data[0].id;
         }
 
-        toast.success(`"${formData.name}" ${sector.serviceSingular.toLowerCase()}i eklendi.`, `${sector.serviceSingular} Eklendi`);
+        toast.success(`"${formData.name}" eklendi.`, 'Eklendi');
       }
 
       // Her durumda yedek JSONB senkronizasyonunu ve tenant bağını da yap
@@ -146,7 +146,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
   const confirmDelete = async () => {
     if (!itemToDelete) return;
     if (clinic?.is_demo_sandbox) {
-      toast.info('Canlı Demo modunda örnek hizmetler silinemez.', 'Demo Önizleme');
+      toast.info('Demo modunda örnek kayıtlar silinemez.', 'Demo');
       setShowDeleteModal(false);
       return;
     }
@@ -161,7 +161,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
         await axios.delete(`${API_URL}/treatments/${itemToDelete.id}`);
       }
 
-      toast.success(`"${itemToDelete.name}" ${sector.serviceSingular.toLowerCase()}i silindi.`, `${sector.serviceSingular} Silindi`);
+      toast.success(`"${itemToDelete.name}" silindi.`, 'Silindi');
       setShowDeleteModal(false);
       setItemToDelete(null);
       refresh();
@@ -179,15 +179,15 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
         onClose={() => setShowDeleteModal(false)}
         onConfirm={confirmDelete}
         isLoading={deleting}
-        title={`${sector.serviceSingular} Sil`}
-        message={`"${itemToDelete?.name}" ${sector.serviceSingular.toLowerCase()}ini silmek istediğinize emin misiniz?`}
-        confirmText="Evet, Sil"
+        title={`${sector.serviceSingular} silinsin mi?`}
+        message={`"${itemToDelete?.name}" kalıcı olarak silinecek.`}
+        confirmText="Sil"
         type="danger"
       />
 
       {/* Toolbar */}
       <div className="flex items-center justify-between">
-        <p className="text-[13px] text-gray-500 font-medium">{treatments.length} aktif {sector.serviceSingular.toLowerCase()} kayıtlı</p>
+        <p className="text-[13px] text-gray-500 font-medium">Kayıtlı: {treatments.length}</p>
         <button
           onClick={() => {
             if (showForm) {
@@ -201,7 +201,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
           className="h-10 px-4 rounded-xl text-[13px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all flex items-center gap-2 shadow-sm cursor-pointer"
         >
           {showForm ? <X size={15} /> : <Plus size={15} />}
-          <span>{showForm ? 'Formu Kapat' : `Yeni ${sector.serviceSingular} Ekle`}</span>
+          <span>{showForm ? 'Kapat' : `Yeni ${sector.serviceSingular.toLocaleLowerCase('tr-TR')}`}</span>
         </button>
       </div>
 
@@ -210,7 +210,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
         <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-sm space-y-4 animate-in fade-in duration-200">
           <div className="flex items-center justify-between pb-3 border-b border-gray-100">
             <h3 className="text-[14px] font-bold text-gray-800">
-              {editItem ? `${sector.serviceSingular} Bilgilerini Düzenle` : `Yeni ${sector.serviceSingular} Tanımla`}
+              {editItem ? `${sector.serviceSingular} düzenle` : `Yeni ${sector.serviceSingular.toLocaleLowerCase('tr-TR')}`}
             </h3>
             <button type="button" onClick={() => setShowForm(false)} className="text-gray-400 hover:text-gray-600">
               <X size={16} />
@@ -219,18 +219,18 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-[12px] font-semibold text-gray-600 mb-1">{sector.serviceSingular} Adı</label>
+              <label className="block text-[12px] font-semibold text-gray-600 mb-1">{sector.serviceSingular} adı</label>
               <input
                 type="text"
                 required
-                placeholder={sector.sampleServices?.[0] ? `Örn: ${sector.sampleServices[0]}` : `Örn: Hizmet Adı`}
+                placeholder={sector.sampleServices?.[0] ? `Örn: ${sector.sampleServices[0]}` : 'Örn: Saç kesimi'}
                 value={formData.name}
                 onChange={e => setFormData({ ...formData, name: e.target.value })}
                 className="input-field"
               />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-gray-600 mb-1">Seans Ücreti (₺)</label>
+              <label className="block text-[12px] font-semibold text-gray-600 mb-1">Ücret (₺)</label>
               <input
                 type="number"
                 required
@@ -241,7 +241,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
               />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold text-gray-600 mb-1">Seans Süresi (Dakika)</label>
+              <label className="block text-[12px] font-semibold text-gray-600 mb-1">Süre (dakika)</label>
               <input
                 type="number"
                 required
@@ -259,7 +259,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
               <div className="flex items-center justify-between mb-2">
                 <label className="text-[12px] font-bold text-gray-700 flex items-center gap-1.5">
                   <Users size={14} className="text-emerald-600" />
-                  <span>Bu Hizmeti Veren {sector.staffPlural}</span>
+                  <span>Atanan {sector.staffPlural.toLocaleLowerCase('tr-TR')}</span>
                 </label>
                 <div className="flex items-center gap-2">
                   <button
@@ -273,12 +273,12 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
                     }}
                     className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 hover:underline cursor-pointer"
                   >
-                    {formData.assigned_staff_ids?.length === eligibleStaff.length ? 'Tümünü Kaldır' : 'Tümünü Seç'}
+                    {formData.assigned_staff_ids?.length === eligibleStaff.length ? 'Tümünü kaldır' : 'Tümünü seç'}
                   </button>
                 </div>
               </div>
               <p className="text-[11px] text-gray-400 mb-2.5">
-                Bu hizmeti sadece seçili {sector.staffPlural.toLowerCase()} verebilir. Boş bırakırsanız işletmenin tüm uzmanları için geçerli olur.
+                Yalnızca seçilen kişiler atanabilir. Boş bırakılırsa herkes için geçerli olur.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
@@ -312,7 +312,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-[12px] truncate">{s.full_name}</div>
-                        <div className="text-[10px] text-gray-400 truncate">{s.title || (s.role === 'admin' ? `${sector.businessSingular} Yöneticisi` : sector.staffTitle)}</div>
+                        <div className="text-[10px] text-gray-400 truncate">{s.title || (s.role === 'admin' ? 'Yönetici' : sector.staffTitle)}</div>
                       </div>
                     </label>
                   );
@@ -334,7 +334,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
               disabled={submitting}
               className="h-10 px-5 rounded-xl text-[13px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all disabled:opacity-50 shadow-sm cursor-pointer"
             >
-              {submitting ? 'Kaydediliyor...' : editItem ? 'Değişiklikleri Kaydet' : `${sector.serviceSingular} Kaydet`}
+              {submitting ? 'Kaydediliyor...' : 'Kaydet'}
             </button>
           </div>
         </form>
@@ -344,9 +344,9 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
       {treatments.length === 0 ? (
         <EmptyState
           icon={Activity}
-          title={`Henüz ${sector.serviceSingular.toLowerCase()} veya hizmet eklenmemiş`}
-          description={`${sector.businessSingular} bünyesinde sunulan ${sector.sampleServices?.slice(0, 3).join(', ')} gibi hizmetleri buradan tanımlayabilirsiniz.`}
-          actionText={`İlk ${sector.serviceSingular} Ekle`}
+          title={`${sector.servicePlural} listesi boş`}
+          description={sector.sampleServices?.length ? `Örnek: ${sector.sampleServices.slice(0, 3).join(', ')}` : undefined}
+          actionText={`${sector.serviceSingular} ekle`}
           onAction={() => setShowForm(true)}
         />
       ) : (

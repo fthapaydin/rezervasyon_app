@@ -10,19 +10,19 @@ function cleanText(text) {
 
 const TYPE_CONFIG = {
   campaign: {
-    badge: 'Kampanya & Fırsat',
+    badge: 'Kampanya',
     color: 'bg-purple-50 text-purple-700 border-purple-200',
   },
   info: {
-    badge: 'Sistem Güncellemesi',
+    badge: 'Güncelleme',
     color: 'bg-blue-50 text-blue-700 border-blue-200',
   },
   warning: {
-    badge: 'Önemli Bildirim',
+    badge: 'Önemli',
     color: 'bg-amber-50 text-amber-700 border-amber-200',
   },
   success: {
-    badge: 'Yeni Özellik',
+    badge: 'Yeni özellik',
     color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   },
 };
@@ -98,10 +98,10 @@ export default function AnnouncementsModal({ isOpen, onClose, onPreferenceChange
         <div className="p-6 border-b border-gray-100 flex items-center justify-between shrink-0 bg-gray-50/50">
           <div>
             <h3 className="text-[17px] font-black text-gray-900 tracking-tight leading-tight">
-              Duyurular &amp; Güncelleme Geçmişi
+              Duyurular
             </h3>
             <p className="text-[12px] text-gray-500 mt-0.5">
-              Fizyotim yenilikleri, sistem güncellemeleri ve önemli duyurular
+              Yenilikler, güncellemeler ve duyurular
             </p>
           </div>
 
@@ -116,7 +116,7 @@ export default function AnnouncementsModal({ isOpen, onClose, onPreferenceChange
         {/* ─── Banner Display Preference Bar ─── */}
         <div className="px-6 py-3 bg-emerald-50/60 border-b border-emerald-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[12px]">
           <div className="text-emerald-950 font-medium">
-            <span>Yeni duyuruları üst bildirim şeridinde göster:</span>
+            <span>Yeni duyuruları üst şeritte göster</span>
           </div>
 
           <div className="flex items-center gap-3 self-end sm:self-auto">
@@ -129,14 +129,14 @@ export default function AnnouncementsModal({ isOpen, onClose, onPreferenceChange
               }`}
             >
               {showBanners && <Check size={12} strokeWidth={3} />}
-              <span>{showBanners ? 'Açık (Göster)' : 'Kapalı (Gösterme)'}</span>
+              <span>{showBanners ? 'Açık' : 'Kapalı'}</span>
             </button>
 
             <button
               onClick={markAllAsDismissed}
               className="text-[11px] text-emerald-800 hover:text-emerald-950 font-semibold underline cursor-pointer"
             >
-              Tümünü Okundu Say
+              Tümünü okundu say
             </button>
           </div>
         </div>
@@ -151,7 +151,7 @@ export default function AnnouncementsModal({ isOpen, onClose, onPreferenceChange
                 : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'
             }`}
           >
-            Tüm Duyurular ({announcements.length})
+            Tümü ({announcements.length})
           </button>
           <button
             onClick={() => setFilter('active')}
@@ -161,7 +161,7 @@ export default function AnnouncementsModal({ isOpen, onClose, onPreferenceChange
                 : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'
             }`}
           >
-            Aktif Olanlar ({announcements.filter(a => a.is_active).length})
+            Aktif ({announcements.filter(a => a.is_active).length})
           </button>
           <button
             onClick={() => setFilter('info')}
@@ -257,7 +257,7 @@ export default function AnnouncementsModal({ isOpen, onClose, onPreferenceChange
         {/* ─── Footer ─── */}
         <div className="p-4 border-t border-gray-100 bg-gray-50/50 flex items-center justify-between shrink-0 text-[12px]">
           <span className="text-gray-400 text-[11px]">
-            Fizyotim v2.4 Pro Changelog &amp; Bildirim Sistemi
+            Duyurular
           </span>
           <button
             onClick={onClose}

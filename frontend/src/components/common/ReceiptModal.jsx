@@ -25,6 +25,7 @@ import {
 import { useToast } from '../ui/Toast';
 import { getSessionLocation } from '../../lib/sessionLocationUtils';
 import { LocationBadge } from './LocationSelector';
+import { getClinicSectorConfig } from '../../lib/sectorUtils';
 
 export default function ReceiptModal({ 
   isOpen, 
@@ -36,6 +37,7 @@ export default function ReceiptModal({
   staff = [] 
 }) {
   const { toast } = useToast();
+  const sector = getClinicSectorConfig(clinic);
   const [copied, setCopied] = useState(false);
   const [customPhone, setCustomPhone] = useState('');
   const [showPhoneEdit, setShowPhoneEdit] = useState(false);
@@ -58,8 +60,8 @@ export default function ReceiptModal({
   const resolvedTherapist = resolvedSession.therapist?.full_name 
     ? resolvedSession.therapist 
     : (staff.find(st => st.id === resolvedSession.therapist_id) || {
-        full_name: clinic?.owner_name || 'Klinik Yetkilisi',
-        title: 'Uzman / Hekim'
+        full_name: clinic?.owner_name || 'Yetkili',
+        title: sector.staffTitle
       });
 
   // Consolidated payment payload for generator functions
@@ -82,8 +84,8 @@ export default function ReceiptModal({
   const patientEmail = customEmail || resolvedPatient.email || '';
   const doctorName = resolvedTherapist.full_name 
     ? `${resolvedTherapist.title ? resolvedTherapist.title + ' ' : ''}${resolvedTherapist.full_name}`
-    : (clinic?.owner_name || 'Klinik Uzmanı');
-  const treatmentName = resolvedSession.treatment?.name || 'Seans / Tedavi Hizmeti';
+    : (clinic?.owner_name || 'Yetkili');
+  const treatmentName = resolvedSession.treatment?.name || sector.serviceSingular;
   const amountStr = Number(payment.amount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 });
 
   // 1. WhatsApp Paylaşımı
@@ -91,7 +93,7 @@ export default function ReceiptModal({
     const rawPhone = patientPhone;
     if (!rawPhone) {
       setShowPhoneEdit(true);
-      toast.warning('Hastanın kayıtlı telefon numarası bulunamadı. Lütfen numarayı girin.');
+      toast.warning('Kayıtlı telefon numarası yok. Aşağıdan girebilirsiniz.');
       return;
     }
 
@@ -99,7 +101,7 @@ export default function ReceiptModal({
     const msg = createReceiptWhatsAppMessage(fullPayment, clinic);
     const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
     window.open(waUrl, '_blank');
-    toast.success(`${resolvedPatient.full_name || 'Hastaya'} WhatsApp makbuzu hazırlandı!`);
+    toast.success('WhatsApp makbuz mesajı açıldı.');
   };
 
   // 2. E-Posta Paylaşımı
@@ -107,24 +109,24 @@ export default function ReceiptModal({
     const rawEmail = patientEmail;
     if (!rawEmail) {
       setShowEmailEdit(true);
-      toast.warning('Hastanın kayıtlı e-posta adresi bulunamadı. Lütfen e-posta girin.');
+      toast.warning('Kayıtlı e-posta adresi yok. Aşağıdan girebilirsiniz.');
       return;
     }
 
     const { subject, body } = createReceiptEmailDraft(fullPayment, clinic);
     const mailtoUrl = `mailto:${encodeURIComponent(rawEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     window.open(mailtoUrl, '_blank');
-    toast.success('E-posta taslağı açıldı!');
+    toast.success('E-posta taslağı açıldı.');
   };
 
   // 3. Kurumsal PDF İndirme
   const handleDownloadPdf = () => {
     try {
       generatePaymentReceipt(fullPayment, clinic);
-      toast.success('Kurumsal PDF makbuzu başarıyla oluşturuldu ve indirildi.');
+      toast.success('PDF makbuz indirildi.');
     } catch (err) {
       console.error('PDF oluşturma hatası:', err);
-      toast.error('PDF oluşturulurken bir hata meydana geldi.');
+      toast.error('PDF oluşturulamadı.');
     }
   };
 
@@ -154,7 +156,7 @@ export default function ReceiptModal({
               <CheckCircle2 size={18} />
             </div>
             <div>
-              <h2 className="text-[15px] font-bold text-white leading-tight">Tahsilat Makbuzu & Paylaşım</h2>
+              <h2 className="text-[15px] font-bold text-white leading-tight">Tahsilat makbuzu</h2>
               <p className="text-[11px] text-slate-400">{receiptNo} • {dateStr} {timeStr}</p>
             </div>
           </div>
@@ -177,11 +179,11 @@ export default function ReceiptModal({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-200/70">
               <div className="flex items-center gap-2 text-slate-900">
                 <Building2 size={16} className="text-emerald-600 shrink-0" />
-                <span className="font-bold text-[14px]">{clinic?.name || 'Fizyotim Kliniği'}</span>
+                <span className="font-bold text-[14px]">{clinic?.name || sector.businessSingular}</span>
               </div>
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold self-start sm:self-auto">
                 <CheckCircle2 size={12} className="text-emerald-600" />
-                <span>Tahsil Edildi / Ödendi</span>
+                <span>Ödendi</span>
               </div>
             </div>
 
@@ -191,7 +193,7 @@ export default function ReceiptModal({
               <div className="space-y-1.5 bg-white p-3.5 rounded-lg border border-slate-100 shadow-2xs">
                 <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px] tracking-wider">
                   <User size={12} />
-                  <span>Hasta / Danışan</span>
+                  <span>{sector.clientSingular}</span>
                 </div>
                 <p className="font-bold text-slate-900 text-[14px]">{resolvedPatient.full_name || 'Bilinmiyor'}</p>
                 <div className="text-[12px] text-slate-600 space-y-0.5 pt-0.5">
@@ -210,7 +212,7 @@ export default function ReceiptModal({
               <div className="space-y-1.5 bg-white p-3.5 rounded-lg border border-slate-100 shadow-2xs">
                 <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px] tracking-wider">
                   <Stethoscope size={12} />
-                  <span>Seans & Doktor</span>
+                  <span>{sector.sessionSingular} ve {sector.staffSingular.toLocaleLowerCase('tr-TR')}</span>
                 </div>
                 <p className="font-bold text-slate-900 text-[14px]">{doctorName}</p>
                 <div className="text-[12px] text-slate-600 space-y-0.5 pt-0.5">
@@ -219,13 +221,13 @@ export default function ReceiptModal({
                     <span className="font-medium text-slate-700 truncate max-w-[170px]" title={treatmentName}>{treatmentName}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Hizmet Yeri:</span>
+                    <span className="text-slate-400">Yer:</span>
                     <LocationBadge location={getSessionLocation(resolvedSession)} size="small" />
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-slate-400">Yöntem:</span>
                     <span className="font-medium text-slate-700">
-                      {payment.payment_method || 'Nakit'} {payment.installments > 1 ? `(${payment.installments} Taksit)` : '(Peşin)'}
+                      {payment.payment_method || 'Nakit'} {payment.installments > 1 ? `(${payment.installments} taksit)` : '(peşin)'}
                     </span>
                   </div>
                 </div>
@@ -235,8 +237,8 @@ export default function ReceiptModal({
             {/* Tutar Vurgusu */}
             <div className="mt-1 bg-emerald-500/10 border border-emerald-200/80 rounded-xl p-4 flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-semibold text-emerald-800 tracking-wider">Tahsil Edilen Toplam Tutar</p>
-                <p className="text-[12px] text-slate-500">Tüm vergiler ve hizmet bedeli dahil</p>
+                <p className="text-[11px] font-semibold text-emerald-800 tracking-wider">Tahsil edilen tutar</p>
+                <p className="text-[12px] text-slate-500">Vergiler dahil</p>
               </div>
               <div className="text-right">
                 <span className="text-2xl sm:text-3xl font-extrabold text-emerald-700">{amountStr} ₺</span>
@@ -247,20 +249,20 @@ export default function ReceiptModal({
           {/* İletişim Bilgisi Güncelleme Çekmecesi (Eğer telefon veya mail eksikse) */}
           {(showPhoneEdit || showEmailEdit) && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-[12px] space-y-2">
-              <p className="font-semibold text-amber-900">İletişim Bilgilerini Düzenle:</p>
+              <p className="font-semibold text-amber-900">İletişim bilgileri</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[11px] text-amber-800 block mb-1">WhatsApp Telefonu</label>
+                  <label className="text-[11px] text-amber-800 block mb-1">WhatsApp telefonu</label>
                   <input 
                     type="text" 
                     value={patientPhone} 
                     onChange={e => setCustomPhone(e.target.value)} 
-                    placeholder="05454163841"
+                    placeholder="05XXXXXXXXX"
                     className="w-full bg-white border border-amber-300 rounded-lg px-2.5 py-1 text-[12px]"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] text-amber-800 block mb-1">E-Posta Adresi</label>
+                  <label className="text-[11px] text-amber-800 block mb-1">E-posta adresi</label>
                   <input 
                     type="email" 
                     value={patientEmail} 
@@ -275,7 +277,7 @@ export default function ReceiptModal({
 
           {/* Aksiyon Butonları (Grid) */}
           <div className="space-y-2.5">
-            <p className="text-[12px] font-bold text-slate-700 tracking-wider">Makbuzu Gönder veya İndir</p>
+            <p className="text-[12px] font-bold text-slate-700 tracking-wider">Gönder ya da indir</p>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* WhatsApp Butonu */}
@@ -288,7 +290,7 @@ export default function ReceiptModal({
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1">
-                    <span className="font-bold text-[13px] text-white">WhatsApp ile Gönder</span>
+                    <span className="font-bold text-[13px] text-white">WhatsApp ile gönder</span>
                     <ExternalLink size={12} className="opacity-70 group-hover:opacity-100" />
                   </div>
                   <p className="text-[11px] text-white/80 truncate">
@@ -307,7 +309,7 @@ export default function ReceiptModal({
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1">
-                    <span className="font-bold text-[13px] text-white">E-Posta ile Gönder</span>
+                    <span className="font-bold text-[13px] text-white">E-posta ile gönder</span>
                     <ExternalLink size={12} className="opacity-70 group-hover:opacity-100" />
                   </div>
                   <p className="text-[11px] text-white/80 truncate">
@@ -325,8 +327,8 @@ export default function ReceiptModal({
                   <FileDown size={20} />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <span className="font-bold text-[13px] text-white block">Kurumsal PDF İndir</span>
-                  <p className="text-[11px] text-slate-400 truncate">Resmi onaylı, kaşeli PDF belgesi</p>
+                  <span className="font-bold text-[13px] text-white block">PDF indir</span>
+                  <p className="text-[11px] text-slate-400 truncate">Makbuz PDF olarak indirilir</p>
                 </div>
               </button>
 
@@ -340,9 +342,9 @@ export default function ReceiptModal({
                 </div>
                 <div className="flex-1 min-w-0">
                   <span className="font-bold text-[13px] text-slate-900 block">
-                    {copied ? 'Kopyalandı!' : 'Makbuz Metnini Kopyala'}
+                    {copied ? 'Kopyalandı' : 'Metni kopyala'}
                   </span>
-                  <p className="text-[11px] text-slate-500 truncate">WhatsApp veya mesajlaşma için hazır metin</p>
+                  <p className="text-[11px] text-slate-500 truncate">Mesaj olarak yapıştırmak için</p>
                 </div>
               </button>
             </div>
@@ -352,7 +354,7 @@ export default function ReceiptModal({
           <div className="flex items-start gap-2.5 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/60 text-[12px] text-emerald-900">
             <Sparkles size={16} className="text-emerald-600 shrink-0 mt-0.5" />
             <div className="leading-relaxed">
-              <strong>Pratik İpucu:</strong> &quot;Kurumsal PDF İndir&quot; butonuna bastıktan sonra inen PDF belgesini, açılan WhatsApp sohbetine dosya olarak da sürükleyip doğrudan hastanıza ulaştırabilirsiniz.
+              İndirilen PDF dosyasını WhatsApp sohbetine sürükleyerek de gönderebilirsiniz.
             </div>
           </div>
         </div>
@@ -367,7 +369,7 @@ export default function ReceiptModal({
             }}
             className="text-[12px] text-slate-600 hover:text-slate-900 font-medium cursor-pointer underline"
           >
-            {showPhoneEdit ? 'Düzenlemeyi Kapat' : 'Hasta İletişimini Düzenle'}
+            {showPhoneEdit ? 'Kapat' : 'İletişim bilgilerini düzenle'}
           </button>
           <button
             type="button"

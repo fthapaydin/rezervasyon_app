@@ -60,7 +60,7 @@ function DraggableCard({ session, children }) {
           <button
             {...listeners}
             className="absolute -left-0.5 top-1/2 -translate-y-1/2 w-4 h-8 rounded-r-md bg-gray-200/80 hover:bg-blue-500 flex items-center justify-center cursor-grab active:cursor-grabbing opacity-40 group-hover/card:opacity-100 transition-all z-20"
-            title="Sürükle & Bırak"
+            title="Sürükleyerek taşı"
           >
             <GripVertical size={10} className="text-gray-600 group-hover/card:text-white" />
           </button>
@@ -110,6 +110,8 @@ function DragOverlayCard({ session }) {
 export default function Sessions({ clinic, staff = [], sessions, requests = [], patients, treatments, refresh, onPatientClick, activeUser }) {
   const { toast } = useToast();
   const sector = getClinicSectorConfig(clinic);
+  const lc = (t) => (t || '').toLocaleLowerCase('tr-TR');
+  const sessLower = lc(sector.sessionSingular);
   const [viewMode, setViewModeState] = useState(() => {
     try {
       return localStorage.getItem('fizyo_sessions_view_mode') || 'calendar';
@@ -257,7 +259,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
   const handleCellClick = (dateStr, hourStr) => {
     if (isBreakSlot(hourStr, clinicSchedule)) {
-      toast.info('Bu saat kliniğin mola / öğle arası saatidir.', 'Mola Vakti');
+      toast.info('Bu saat mola saati.', 'Mola');
       return;
     }
 
@@ -279,7 +281,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
   const handleSingleSubmit = async (e) => {
     e.preventDefault(); 
     if (staff.length > 1 && !formData.therapist_id) {
-      toast.warning(`Lütfen randevuyu yönetecek ${sector.staffSingular.toLowerCase()} seçiniz.`, `${sector.staffSingular} Seçimi`);
+      toast.warning(`${sector.staffSingular} seçin.`, 'Seçim gerekli');
       return;
     }
 
@@ -287,15 +289,15 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
     // Mola Saati Kontrolü
     if (isBreakSlot(timeFormatted, clinicSchedule)) {
-      toast.warning('Seçtiğiniz saat kliniğin mola / öğle arası saatidir. Lütfen randevuyu mesai saatine ayarlayınız.', 'Mola Saati Koruması');
+      toast.warning('Seçilen saat mola saati. Çalışma saatleri içinde bir saat seçin.', 'Mola');
       return;
     }
 
     // Geçmiş Tarih Kontrolü
     if (formData.session_date < today && !allowPastBooking) {
       toast.warning(
-        `Seçtiğiniz tarih geçmiş bir güne aittir (${formData.session_date}). Geçmişe dönük randevu kaydetmek için 'Geçmişe dönük kayıt' kutucuğunu işaretleyiniz.`,
-        'Geçmiş Tarih Koruması'
+        `Seçilen tarih geçmişte (${formData.session_date}). Geçmişe kayıt için 'Geçmişe dönük kayıt' kutusunu işaretleyin.`,
+        'Geçmiş tarih'
       );
       return;
     }
@@ -309,8 +311,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     );
     if (patientConflict) {
       toast.warning(
-        `Bu ${sector.clientSingular.toLowerCase()}'ın ${formData.session_date} günü saat ${timeFormatted}'da zaten randevusu bulunmaktadır.`,
-        'Randevu Çakışması'
+        `${formData.session_date} ${timeFormatted} için bu kişinin zaten bir kaydı var.`,
+        'Çakışma'
       );
       return;
     }
@@ -326,8 +328,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       if (therapistConflict) {
         const therapistName = staff.find(st => st.id === formData.therapist_id)?.full_name || `Seçilen ${sector.staffSingular.toLowerCase()}`;
         toast.warning(
-          `${therapistName} ${formData.session_date} günü saat ${timeFormatted}'da başka bir seanstadır. Lütfen farklı bir saat veya terapist seçiniz.`,
-          'Terapist Meşgul'
+          `${therapistName}: ${formData.session_date} ${timeFormatted} dolu. Başka bir saat ya da kişi seçin.`,
+          'Saat dolu'
         );
         return;
       }
@@ -336,7 +338,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     setSubmitting(true);
     try {
       if (clinic?.is_demo_sandbox) {
-        toast.info('Canlı Demo modundasınız. Kendi takviminizi oluşturmak için üst bardan 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+        toast.info('Demo modunda değişiklikler kaydedilmez. Kendi hesabınızı açarak devam edebilirsiniz.', 'Demo');
         setModalMode(null);
         return;
       }
@@ -354,13 +356,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       if (error) throw error;
       
       axios.post(`${API_URL}/sessions`, payload).catch(() => {});
-      toast.success('Yeni seans randevusu takvime eklendi.', 'Seans Oluşturuldu');
+      toast.success('Takvime eklendi.', 'Kaydedildi');
       setModalMode(null); 
       refresh(); 
     }
     catch (err) {
       console.error(err);
-      toast.error('Seans oluşturulurken bir hata oluştu', 'Hata'); 
+      toast.error('Kayıt oluşturulamadı.', 'Hata'); 
     } 
     finally { setSubmitting(false); }
   };
@@ -384,12 +386,12 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
   const handleEditSubmit = async (e) => {
     e.preventDefault(); 
     if (staff.length > 1 && !formData.therapist_id) {
-      toast.warning(`Lütfen bir ${sector.staffSingular.toLowerCase()} seçiniz.`, `${sector.staffSingular} Seçimi`);
+      toast.warning(`${sector.staffSingular} seçin.`, 'Seçim gerekli');
       return;
     }
 
     if (formData.status === 'tamamlandi' && isSessionInFuture(formData.session_date, formData.session_time)) {
-      toast.warning('Zamanı henüz gelmemiş ileri tarihli bir randevu tamamlandı olarak kaydedilemez.', 'Randevu Zamanı Gelmedi');
+      toast.warning('Zamanı gelmemiş bir kayıt tamamlandı olarak işaretlenemez.', 'Henüz zamanı gelmedi');
       return;
     }
 
@@ -405,8 +407,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     );
     if (patientConflict) {
       toast.warning(
-        `Bu ${sector.clientSingular.toLowerCase()}'ın ${formData.session_date} günü saat ${timeFormatted}'da başka bir randevusu bulunmaktadır.`,
-        'Randevu Çakışması'
+        `${formData.session_date} ${timeFormatted} için bu kişinin başka bir kaydı var.`,
+        'Çakışma'
       );
       return;
     }
@@ -422,8 +424,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       if (therapistConflict) {
         const therapistName = staff.find(st => st.id === formData.therapist_id)?.full_name || `Seçilen ${sector.staffSingular.toLowerCase()}`;
         toast.warning(
-          `${therapistName} ${formData.session_date} saat ${timeFormatted}'da başka bir seanstadır.`,
-          'Terapist Meşgul'
+          `${therapistName}: ${formData.session_date} ${timeFormatted} dolu.`,
+          'Saat dolu'
         );
         return;
       }
@@ -432,7 +434,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     setSubmitting(true);
     try {
       if (clinic?.is_demo_sandbox) {
-        toast.info('Canlı Demo modundasınız. Kendi takviminizi oluşturmak için üst bardan 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+        toast.info('Demo modunda değişiklikler kaydedilmez. Kendi hesabınızı açarak devam edebilirsiniz.', 'Demo');
         setModalMode(null);
         return;
       }
@@ -454,13 +456,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       if (error) throw error;
 
       axios.put(`${API_URL}/sessions/${formData.id}`, payload).catch(() => {});
-      toast.success('Seans randevusu güncellendi.', 'Güncellendi');
+      toast.success('Kayıt güncellendi.', 'Güncellendi');
       setModalMode(null); 
       refresh(); 
     }
     catch (err) {
       console.error(err);
-      toast.error('Seans güncellenirken bir hata oluştu', 'Hata'); 
+      toast.error('Kayıt güncellenemedi.', 'Hata'); 
     } 
     finally { setSubmitting(false); }
   };
@@ -471,12 +473,12 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     try {
       await supabase.from('sessions').delete().eq('id', sessionToDeleteId);
       axios.delete(`${API_URL}/sessions/${sessionToDeleteId}`).catch(() => {});
-      toast.success('Seans randevusu takvimden silindi.', 'Seans Silindi');
+      toast.success('Kayıt takvimden silindi.', 'Silindi');
       setShowDeleteModal(false);
       setSessionToDeleteId(null);
       refresh();
     } catch { 
-      toast.error('Silme işlemi başarısız', 'Hata'); 
+      toast.error('Silinemedi.', 'Hata'); 
     } finally {
       setDeleting(false);
     }
@@ -485,18 +487,18 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
   const handleRecurSubmit = async (e) => {
     e.preventDefault(); 
     if (staff.length > 1 && !recurData.therapist_id) {
-      toast.warning(`Lütfen bir ${sector.staffSingular.toLowerCase()} seçiniz.`, `${sector.staffSingular} Seçimi`);
+      toast.warning(`${sector.staffSingular} seçin.`, 'Seçim gerekli');
       return;
     }
 
     if (isBreakSlot(recurData.session_time, clinicSchedule)) {
-      toast.warning('Tekrarlayan randevu saati kliniğin mola / öğle arası saatine denk gelmektedir.', 'Mola Saati Koruması');
+      toast.warning('Seçilen saat mola saatine denk geliyor.', 'Mola');
       return;
     }
     setSubmitting(true);
     try { 
       if (clinic?.is_demo_sandbox) {
-        toast.info('Canlı Demo modundasınız. Tekrarlayan seans paketi planlamak için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+        toast.info('Demo modunda değişiklikler kaydedilmez. Kendi hesabınızı açarak devam edebilirsiniz.', 'Demo');
         setModalMode(null);
         return;
       }
@@ -513,7 +515,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
           session_date: formatDate(cur),
           session_time: recurData.session_time,
           status: 'bekliyor',
-          notes: encodeSessionNotes(`Tekrarlayan Seans (${i + 1}/${count})`, recurData.location_type)
+          notes: encodeSessionNotes(`Tekrar ${i + 1}/${count}`, recurData.location_type)
         });
         cur = addDays(cur, stepDays);
       }
@@ -522,13 +524,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       if (insertErr) throw insertErr;
 
       axios.post(`${API_URL}/sessions/recurring`, { ...recurData, clinic_id: clinic?.id, therapist_id: recurData.therapist_id || null }).catch(() => {});
-      toast.success(`${count} adet tekrarlı seans takvime eklendi.`, 'Seans Paketi Oluşturuldu');
+      toast.success(`${count} kayıt takvime eklendi.`, 'Kaydedildi');
       setModalMode(null); 
       refresh(); 
     }
     catch (err) { 
       console.error(err);
-      toast.error('Tekrarlayan seanslar oluşturulurken bir hata oluştu: ' + (err.message || ''), 'Hata'); 
+      toast.error('Tekrarlayan kayıtlar oluşturulamadı: ' + (err.message || ''), 'Hata'); 
     } 
     finally { setSubmitting(false); }
   };
@@ -542,7 +544,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     );
 
     if (currentWeekSessions.length === 0) {
-      toast.warning('Görüntülenen bu haftada kopyalanacak aktif randevu bulunamadı.', 'Boş Hafta');
+      toast.warning('Bu haftada kopyalanacak kayıt yok.', 'Boş hafta');
       return;
     }
 
@@ -553,15 +555,15 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     });
 
     toast.success(
-      `${currentWeekSessions.length} adet randevu kopyalandı. İstediğiniz haftaya geçip "Haftayı Buraya Yapıştır" butonuna tıklayınız.`,
-      'Hafta Kopyalandı'
+      `${currentWeekSessions.length} kayıt kopyalandı. Hedef haftaya geçip "Yapıştır"a basın.`,
+      'Hafta kopyalandı'
     );
   };
 
   // 2. Kopyalanan Haftayı Hedef Haftaya Yapıştır
   const handlePasteToCurrentWeek = async () => {
     if (!copiedWeek || copiedWeek.sessions.length === 0) {
-      toast.warning('Panoda kopyalanmış randevu bulunamadı. Önce bir haftayı kopyalayınız.', 'Pano Boş');
+      toast.warning('Kopyalanmış kayıt yok. Önce bir haftayı kopyalayın.', 'Pano boş');
       return;
     }
 
@@ -605,8 +607,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
       if (payloads.length === 0) {
         toast.warning(
-          `Hedef haftadaki saatler çakışıyor (${skippedCount} çakışma atlandı).`,
-          'Randevu Eklenemedi'
+          `Hedef haftadaki saatler dolu (${skippedCount} çakışma atlandı).`,
+          'Eklenemedi'
         );
         return;
       }
@@ -615,13 +617,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       if (insertErr) throw insertErr;
 
       toast.success(
-        `${payloads.length} randevu bu haftaya başarıyla yapıştırıldı.${skippedCount > 0 ? ` (${skippedCount} çakışan atlandı)` : ''}`,
-        'Hafta Yapıştırıldı'
+        `${payloads.length} kayıt bu haftaya eklendi.${skippedCount > 0 ? ` (${skippedCount} çakışan atlandı)` : ''}`,
+        'Yapıştırıldı'
       );
       refresh();
     } catch (err) {
       console.error(err);
-      toast.error('Hafta yapıştırılırken hata oluştu: ' + (err.message || ''), 'Hata');
+      toast.error('Yapıştırılamadı: ' + (err.message || ''), 'Hata');
     } finally {
       setCopyingWeek(false);
     }
@@ -636,7 +638,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     );
 
     if (currentWeekSessions.length === 0) {
-      toast.warning('Bu haftada çoğaltılacak aktif randevu bulunmuyor.', 'Boş Hafta');
+      toast.warning('Bu haftada kopyalanacak kayıt yok.', 'Boş hafta');
       return;
     }
 
@@ -679,7 +681,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       }
 
       if (payloads.length === 0) {
-        toast.warning('Gelecek haftalardaki saatler dolu olduğu için yeni randevu eklenemedi.', 'Çakışma');
+        toast.warning('Sonraki haftalardaki saatler dolu, kayıt eklenmedi.', 'Çakışma');
         return;
       }
 
@@ -687,14 +689,14 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       if (insertErr) throw insertErr;
 
       toast.success(
-        `Önümüzdeki ${numWeeks} haftaya toplam ${payloads.length} randevu başarıyla kopyalandı.${skippedCount > 0 ? ` (${skippedCount} çakışma atlandı)` : ''}`,
-        'Geleceğe Kopyalandı'
+        `Sonraki ${numWeeks} haftaya ${payloads.length} kayıt kopyalandı.${skippedCount > 0 ? ` (${skippedCount} çakışma atlandı)` : ''}`,
+        'Kopyalandı'
       );
       setShowCopyWeekModal(false);
       refresh();
     } catch (err) {
       console.error(err);
-      toast.error('Gelecek haftalara kopyalanırken hata oluştu: ' + (err.message || ''), 'Hata');
+      toast.error('Kopyalanamadı: ' + (err.message || ''), 'Hata');
     } finally {
       setCopyingWeek(false);
     }
@@ -704,13 +706,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
   const handleCopySingleSessionCustom = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!sessionToCopy || !copySessionDate || !copySessionTime) {
-      toast.warning('Lütfen randevu tarihi ve saati seçiniz.');
+      toast.warning('Tarih ve saat seçin.');
       return;
     }
 
     // Geçmiş Tarih Engeli
     if (copySessionDate < today) {
-      toast.warning('Geçmiş bir tarihe randevu kopyalanamaz.', 'Geçmiş Tarih Engeli');
+      toast.warning('Geçmiş bir tarihe kopyalanamaz.', 'Geçmiş tarih');
       return;
     }
 
@@ -728,7 +730,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       );
 
       if (conflict) {
-        toast.warning(`Seçilen tarih ve saatte bu ${sector.staffSingular.toLowerCase()} veya ${sector.clientSingular.toLowerCase()}'ın başka bir randevusu var.`, 'Saat Çakışması');
+        toast.warning(`Seçilen tarih ve saatte ${lc(sector.staffSingular)} ya da ${lc(sector.clientSingular)} için başka bir kayıt var.`, 'Çakışma');
         setCopyingSingle(false);
         return;
       }
@@ -746,15 +748,15 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       if (insertErr) throw insertErr;
 
       toast.success(
-        `"${sessionToCopy.patient?.full_name}" için ${copySessionDate} saat ${copySessionTime} randevusu oluşturuldu.`,
-        'Randevu Kopyalandı'
+        `${sessionToCopy.patient?.full_name || 'Kayıt'}: ${copySessionDate} ${copySessionTime} eklendi.`,
+        'Kopyalandı'
       );
       setShowCopySessionModal(false);
       setSessionToCopy(null);
       refresh();
     } catch (err) {
       console.error(err);
-      toast.error('Randevu kopyalanırken hata oluştu: ' + (err.message || ''), 'Hata');
+      toast.error('Kopyalanamadı: ' + (err.message || ''), 'Hata');
     } finally {
       setCopyingSingle(false);
     }
@@ -780,8 +782,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     if (status === 'tamamlandi' && isSessionInFuture(sessionData?.session_date, sessionData?.session_time)) {
       const time = sessionData?.session_time ? sessionData.session_time.substring(0, 5) : '';
       toast.warning(
-        `Zamanı henüz gelmemiş ileri tarihli bir randevu tamamlandı olarak işaretlenemez! (${sessionData?.session_date} ${time})`,
-        'Randevu Zamanı Gelmedi'
+        `Zamanı gelmemiş bir kayıt tamamlandı olarak işaretlenemez (${sessionData?.session_date} ${time}).`,
+        'Henüz zamanı gelmedi'
       );
       return;
     }
@@ -791,21 +793,21 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       axios.put(`${API_URL}/sessions/${id}`, { status }).catch(() => {});
       refresh();
       if (status === 'tamamlandi') {
-        toast.success(`"${sessionData?.patient?.full_name}" seansı tamamlandı olarak işaretlendi.`, 'Seans Tamamlandı');
+        toast.success(`${sessionData?.patient?.full_name || 'Kayıt'}: tamamlandı.`, 'Tamamlandı');
         if (sessionData?.patient?.phone) {
           axios.post(`${API_URL}/whatsapp/send-template`, { clinic_id: clinic?.id, to_phone: sessionData.patient.phone, type: 'completed', patient_name: sessionData.patient.full_name, date: sessionData.session_date, time: sessionData.session_time?.substring(0, 5), therapist_name: sessionData.therapist?.full_name, treatment_name: sessionData.treatment?.name }).catch(err => console.error(err));
         }
       } else if (status === 'ertelendi') {
-        toast.info(`"${sessionData?.patient?.full_name}" seansı ertelendi olarak güncellendi.`, 'Seans Ertelendi');
+        toast.info(`${sessionData?.patient?.full_name || 'Kayıt'}: ertelendi.`, 'Ertelendi');
       } else if (status === 'iptal') {
-        toast.warning(`"${sessionData?.patient?.full_name}" seansı iptal edildi.`, 'Randevu İptal');
+        toast.warning(`${sessionData?.patient?.full_name || 'Kayıt'}: iptal edildi.`, 'İptal');
       } else if (status === 'gelmedi') {
-        toast.warning(`"${sessionData?.patient?.full_name}" randevuya gelmedi (No-Show) olarak kaydedildi.`, `${sector.clientSingular} Gelmedi`);
+        toast.warning(`${sessionData?.patient?.full_name || 'Kayıt'}: gelmedi olarak işaretlendi.`, 'Gelmedi');
       } else {
-        toast.info('Seans durumu "Bekliyor" olarak güncellendi.', 'Durum Değişti');
+        toast.info('Durum "Bekliyor" olarak güncellendi.', 'Durum değişti');
       }
     } catch { 
-      toast.error('Durum güncellenemedi', 'Hata'); 
+      toast.error('Durum güncellenemedi.', 'Hata'); 
     }
   };
 
@@ -837,12 +839,12 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
         if (sessionErr) console.error('Seans ekleme hatası:', sessionErr);
       }
 
-      toast.success('Randevu talebi onaylandı ve takvime işlendi.', 'Talep Onaylandı');
+      toast.success('Talep onaylandı ve takvime eklendi.', 'Onaylandı');
       refresh(); 
     }
     catch (err) {
       console.error('Onaylama hatası:', err);
-      toast.error('Onaylama işlemi başarısız', 'Hata'); 
+      toast.error('Onaylanamadı.', 'Hata'); 
     }
   };
 
@@ -853,12 +855,12 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
         .update({ status: 'reddedildi' })
         .eq('id', id);
       if (error) throw error;
-      toast.info('Randevu talebi reddedildi.', 'Talep Reddedildi');
+      toast.info('Talep reddedildi.', 'Reddedildi');
       refresh(); 
     }
     catch (err) {
       console.error('Reddetme hatası:', err);
-      toast.error('Reddetme işlemi başarısız', 'Hata'); 
+      toast.error('Reddedilemedi.', 'Hata'); 
     }
   };
 
@@ -898,8 +900,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     // Mola saati koruması
     if (isBreakSlot(targetTime, clinicSchedule)) {
       toast.warning(
-        `Seçtiğiniz saat (${targetTime}) kliniğin mola / öğle arası saatidir. Randevular mola saatine taşınamaz.`,
-        'Mola Koruması'
+        `${targetTime} mola saati. Bu saate taşınamaz.`,
+        'Mola'
       );
       return;
     }
@@ -907,8 +909,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     // Geçmiş tarihe taşıma engeli
     if (targetDate < today) {
       toast.warning(
-        `Randevular geçmiş bir güne taşınamaz! (Hedef: ${targetDate})`,
-        'Geçmiş Tarih Engeli'
+        `Geçmiş bir güne taşınamaz (${targetDate}).`,
+        'Geçmiş tarih'
       );
       return;
     }
@@ -926,8 +928,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     );
     if (conflict) {
       toast.warning(
-        `Seçilen saatte (${targetTime}) ${sector.staffSingular.toLowerCase()} veya ${sector.clientSingular.toLowerCase()}'ın başka bir randevusu bulunmaktadır.`,
-        'Saat Çakışması'
+        `${targetTime} saatinde ${lc(sector.staffSingular)} ya da ${lc(sector.clientSingular)} için başka bir kayıt var.`,
+        'Çakışma'
       );
       return;
     }
@@ -953,7 +955,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       refresh();
     } catch (err) {
       console.error('Drag drop error:', err);
-      alert('Seans taşınırken bir hata oluştu');
+      alert('Taşıma sırasında hata oluştu.');
     }
   }, [refresh]);
 
@@ -978,7 +980,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
               {isTherapistRole ? (
                 <div className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-[12px] font-bold text-emerald-800 flex items-center gap-1.5 shadow-2xs">
                   <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                  <span>{activeUser?.full_name} (Kendi Takvimim)</span>
+                  <span>{activeUser?.full_name} (kendi takvimim)</span>
                 </div>
               ) : (
                 <select value={selectedTherapistId} onChange={(e) => setSelectedTherapistId(e.target.value)} className="h-8 px-2.5 rounded-lg border border-gray-200 bg-white text-[12px] font-semibold text-gray-700 outline-none">
@@ -992,10 +994,10 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
             value={selectedLocationFilter} 
             onChange={(e) => setSelectedLocationFilter(e.target.value)} 
             className="h-8 px-2.5 rounded-lg border border-gray-200 bg-white text-[12px] font-semibold text-gray-700 outline-none cursor-pointer hover:border-gray-300"
-            title="Hizmet yerine göre filtrele"
+            title="Yere göre filtrele"
           >
-            <option value="all">Tüm Yerler</option>
-            <option value="klinik">Klinikte</option>
+            <option value="all">Tüm yerler</option>
+            <option value="klinik">Yerinde</option>
             <option value="evde">Evde</option>
             <option value="uzaktan">Uzaktan</option>
           </select>
@@ -1014,7 +1016,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
           <button onClick={() => exportSessionsToExcel(sessions)} className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition-colors cursor-pointer shadow-2xs">
             <FileSpreadsheet size={13} className="text-slate-500" />
-            <span>Excel'e Aktar</span>
+            <span>Excel'e aktar</span>
           </button>
           <button onClick={() => { 
             const defaultTh = isTherapistRole ? activeUser.staff_id : (selectedTherapistId !== 'all' ? selectedTherapistId : (staff.length === 1 ? staff[0]?.id : ''));
@@ -1022,7 +1024,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
             setModalMode('single'); 
           }} className="flex items-center gap-1.5 h-8 px-3.5 rounded-lg text-[12px] font-semibold text-white bg-slate-900 hover:bg-slate-800 shadow-2xs transition-colors cursor-pointer">
             <Plus size={13} />
-            <span>+ Tekli Seans</span>
+            <span>Yeni {sessLower}</span>
           </button>
           <button onClick={() => { 
             const defaultTh = isTherapistRole ? activeUser.staff_id : (selectedTherapistId !== 'all' ? selectedTherapistId : (staff.length === 1 ? staff[0]?.id : ''));
@@ -1030,16 +1032,16 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
             setModalMode('recurring'); 
           }} className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 shadow-2xs transition-colors cursor-pointer">
             <Repeat size={13} className="text-slate-500" />
-            <span>Tekrarlayan Paket</span>
+            <span>Tekrarlayan</span>
           </button>
         </div>
       </div>
 
       {/* ═══ Modals ═══ */}
       {modalMode === 'single' && (
-        <ModalShell title={`Yeni ${sector.serviceSingular} / Randevu Ekle`} onClose={() => setModalMode(null)}>
+        <ModalShell title={`Yeni ${sessLower}`} onClose={() => setModalMode(null)}>
           <form onSubmit={handleSingleSubmit} className="space-y-4">
-            <FormField label={`${sector.clientSingular} *`}><select required value={formData.patient_id} className="input-field" onChange={e => setFormData({...formData, patient_id: e.target.value})}><option value="">{sector.clientSingular} seçiniz...</option>{patients.map(p => <option key={p.id} value={p.id}>{p.full_name}{p.complaint ? ` — (${p.complaint})` : ''}</option>)}</select></FormField>
+            <FormField label={`${sector.clientSingular} *`}><select required value={formData.patient_id} className="input-field" onChange={e => setFormData({...formData, patient_id: e.target.value})}><option value="">{sector.clientSingular} seçin</option>{patients.map(p => <option key={p.id} value={p.id}>{p.full_name}{p.complaint ? ` — (${p.complaint})` : ''}</option>)}</select></FormField>
             <div className="grid grid-cols-2 gap-3">
               <FormField label={`${sector.serviceSingular} *`}>
                 <select 
@@ -1056,7 +1058,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                     setFormData({...formData, treatment_id: newTrId, therapist_id: newThId});
                   }}
                 >
-                  <option value="">{sector.serviceSingular} seçiniz...</option>
+                  <option value="">{sector.serviceSingular} seçin</option>
                   {treatments.map(t => (
                     <option key={t.id} value={t.id}>{t.name} ({t.duration_minutes} dk) — {t.price} ₺</option>
                   ))}
@@ -1069,7 +1071,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: activeUser?.color || '#059669' }} />
                       <span className="truncate font-semibold">{activeUser?.full_name}</span>
                     </div>
-                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">Terapist</span>
+                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">{sector.staffSingular}</span>
                   </div>
                 ) : (
                   <select 
@@ -1078,7 +1080,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                     className="input-field" 
                     onChange={e => setFormData({...formData, therapist_id: e.target.value})}
                   >
-                    <option value="">{staff.length > 1 ? `${sector.staffSingular} seçiniz *` : `${sector.staffSingular} seçiniz...`}</option>
+                    <option value="">{staff.length > 1 ? `${sector.staffSingular} seçin *` : `${sector.staffSingular} seçin`}</option>
                     {getEligibleTherapistsForTreatment(formData.treatment_id).map(s => (
                       <option key={s.id} value={s.id}>{s.full_name} ({s.title || sector.staffTitle})</option>
                     ))}
@@ -1106,23 +1108,23 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                 onChange={e => setAllowPastBooking(e.target.checked)}
                 className="rounded border-slate-300 text-slate-900 focus:ring-0 cursor-pointer"
               />
-              <span>Geçmişe dönük randevu girişi yapıyorum</span>
+              <span>Geçmişe dönük kayıt</span>
             </label>
             <LocationSelector 
               value={formData.location_type} 
               onChange={loc => setFormData({...formData, location_type: loc})} 
               clinic={clinic}
             />
-            <FormField label="Not"><input type="text" placeholder="Opsiyonel..." value={formData.notes || ''} className="input-field" onChange={e => setFormData({...formData, notes: e.target.value})} /></FormField>
-            <ModalActions onCancel={() => setModalMode(null)} submitLabel={submitting ? 'Kaydediliyor...' : 'Randevuyu Kaydet'} submitting={submitting} />
+            <FormField label="Not"><input type="text" placeholder="İsteğe bağlı" value={formData.notes || ''} className="input-field" onChange={e => setFormData({...formData, notes: e.target.value})} /></FormField>
+            <ModalActions onCancel={() => setModalMode(null)} submitLabel={submitting ? 'Kaydediliyor...' : 'Kaydet'} submitting={submitting} />
           </form>
         </ModalShell>
       )}
 
       {modalMode === 'recurring' && (
-        <ModalShell title={`Tekrarlayan ${sector.serviceSingular} Paketi`} onClose={() => setModalMode(null)}>
+        <ModalShell title={`Tekrarlayan ${sessLower}`} onClose={() => setModalMode(null)}>
           <form onSubmit={handleRecurSubmit} className="space-y-4">
-            <FormField label={`${sector.clientSingular} *`}><select required value={recurData.patient_id} className="input-field" onChange={e => setRecurData({...recurData, patient_id: e.target.value})}><option value="">{sector.clientSingular} seçiniz...</option>{patients.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></FormField>
+            <FormField label={`${sector.clientSingular} *`}><select required value={recurData.patient_id} className="input-field" onChange={e => setRecurData({...recurData, patient_id: e.target.value})}><option value="">{sector.clientSingular} seçin</option>{patients.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}</select></FormField>
             <div className="grid grid-cols-2 gap-3">
               <FormField label={`${sector.serviceSingular} *`}>
                 <select 
@@ -1152,7 +1154,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: activeUser?.color || '#059669' }} />
                       <span className="truncate font-semibold">{activeUser?.full_name}</span>
                     </div>
-                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">Terapist</span>
+                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">{sector.staffSingular}</span>
                   </div>
                 ) : (
                   <select 
@@ -1161,9 +1163,9 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                     className="input-field" 
                     onChange={e => setRecurData({...recurData, therapist_id: e.target.value})}
                   >
-                    <option value="">{staff.length > 1 ? `${sector.staffSingular} seçiniz *` : `${sector.staffSingular}...`}</option>
+                    <option value="">{staff.length > 1 ? `${sector.staffSingular} seçin *` : `${sector.staffSingular} seçin`}</option>
                     {getEligibleTherapistsForTreatment(recurData.treatment_id).map(s => (
-                      <option key={s.id} value={s.id}>{s.full_name} ({s.title || 'Fzt.'})</option>
+                      <option key={s.id} value={s.id}>{s.full_name} ({s.title || sector.staffTitle})</option>
                     ))}
                   </select>
                 )}
@@ -1172,20 +1174,20 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
             <div className="grid grid-cols-3 gap-3">
               <FormField label="Başlangıç *"><input required type="date" min={today} value={recurData.start_date} className="input-field" onChange={e => setRecurData({...recurData, start_date: e.target.value})} /></FormField>
               <FormField label="Saat *"><input required type="time" value={recurData.session_time} className="input-field" onChange={e => setRecurData({...recurData, session_time: e.target.value})} /></FormField>
-              <FormField label="Seans Sayısı *"><input required type="number" min="2" max="30" value={recurData.repeat_count} className="input-field" onChange={e => setRecurData({...recurData, repeat_count: parseInt(e.target.value, 10) || 8})} /></FormField>
+              <FormField label="Tekrar sayısı *"><input required type="number" min="2" max="30" value={recurData.repeat_count} className="input-field" onChange={e => setRecurData({...recurData, repeat_count: parseInt(e.target.value, 10) || 8})} /></FormField>
             </div>
             <LocationSelector 
               value={recurData.location_type} 
               onChange={loc => setRecurData({...recurData, location_type: loc})} 
               clinic={clinic}
             />
-            <ModalActions onCancel={() => setModalMode(null)} submitLabel={submitting ? 'Oluşturuluyor...' : 'Paketi Oluştur'} submitting={submitting} color="blue" />
+            <ModalActions onCancel={() => setModalMode(null)} submitLabel={submitting ? 'Oluşturuluyor...' : 'Oluştur'} submitting={submitting} color="blue" />
           </form>
         </ModalShell>
       )}
 
       {modalMode === 'edit' && (
-        <ModalShell title="Seansı Düzenle" onClose={() => setModalMode(null)}>
+        <ModalShell title={`${sector.sessionSingular} düzenle`} onClose={() => setModalMode(null)}>
           <form onSubmit={handleEditSubmit} className="space-y-4">
             {editSession && (
               <div className="bg-blue-50/60 p-3 rounded-xl border border-blue-200/50 flex items-center justify-between text-[12px]">
@@ -1200,17 +1202,17 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
             <div className="grid grid-cols-2 gap-3">
               <FormField label={`${sector.staffSingular} ${staff.length > 1 ? '*' : ''}`}>
                 <select required={staff.length > 1} value={formData.therapist_id} className="input-field border-blue-200 focus:border-blue-500" onChange={e => setFormData({...formData, therapist_id: e.target.value})}>
-                  <option value="">{staff.length > 1 ? `${sector.staffSingular} seçiniz *` : `${sector.staffSingular} seçiniz...`}</option>
+                  <option value="">{staff.length > 1 ? `${sector.staffSingular} seçin *` : `${sector.staffSingular} seçin`}</option>
                   {staff.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.title || sector.staffTitle})</option>)}
                 </select>
               </FormField>
-              <FormField label="Randevu Durumu">
+              <FormField label="Durum">
                 <select value={formData.status || 'bekliyor'} className="input-field border-blue-200 focus:border-blue-500 font-semibold text-slate-800" onChange={e => setFormData({...formData, status: e.target.value})}>
-                  <option value="bekliyor">● Bekliyor (Planlandı)</option>
+                  <option value="bekliyor">● Bekliyor</option>
                   <option value="tamamlandi">✓ Tamamlandı</option>
                   <option value="ertelendi">Ertelendi</option>
-                  <option value="gelmedi">Gelmedi (No-Show)</option>
-                  <option value="iptal">İptal Edildi</option>
+                  <option value="gelmedi">Gelmedi</option>
+                  <option value="iptal">İptal edildi</option>
                 </select>
               </FormField>
             </div>
@@ -1232,7 +1234,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
             {/* Legend bar */}
             <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-[11px]">
               <div className="text-slate-500 font-medium">
-                Seansları <span className="text-slate-900 font-semibold">sürükle & bırak</span> ile taşıyabilirsiniz
+                Kayıtları sürükleyerek taşıyabilirsiniz
               </div>
               <div className="flex items-center gap-4 text-slate-600 font-medium">
                 <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-900"></span> Aktif</span>
@@ -1438,7 +1440,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                                                   className="w-full px-2 py-1 text-left text-[11px] font-semibold text-rose-600 hover:bg-rose-50 rounded-lg flex items-center gap-1.5 cursor-pointer"
                                                 >
                                                   <XCircle size={12} className="text-rose-500" />
-                                                  <span>İptal Edildi</span>
+                                                  <span>İptal edildi</span>
                                                 </button>
                                                 <div className="my-1 border-t border-slate-100" />
                                                 <button
@@ -1457,7 +1459,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                                             <button 
                                               onClick={(e) => { e.stopPropagation(); openSingleCopy(s); }} 
                                               className="p-0.5 text-gray-400 hover:text-emerald-600 rounded hover:bg-emerald-50 cursor-pointer" 
-                                              title="Randevuyu Geleceğe Kopyala"
+                                              title="Başka tarihe kopyala"
                                             >
                                               <Copy size={10} />
                                             </button>
@@ -1490,12 +1492,12 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
             <table className="w-full min-w-[700px]">
               <thead>
                 <tr className="border-b border-gray-100 bg-gray-50/50 text-[11px] font-semibold text-gray-400 tracking-wider">
-                  <th className="text-left px-4 py-3">{sector.clientSingular}</th><th className="text-left px-4 py-3">{sector.serviceSingular}</th><th className="text-left px-4 py-3">Hizmet Yeri</th><th className="text-left px-4 py-3">{sector.staffSingular}</th><th className="text-left px-4 py-3">Tarih &amp; Saat</th><th className="text-left px-4 py-3">Durum</th><th className="text-right px-4 py-3">İşlem</th>
+                  <th className="text-left px-4 py-3">{sector.clientSingular}</th><th className="text-left px-4 py-3">{sector.serviceSingular}</th><th className="text-left px-4 py-3">Yer</th><th className="text-left px-4 py-3">{sector.staffSingular}</th><th className="text-left px-4 py-3">Tarih ve saat</th><th className="text-left px-4 py-3">Durum</th><th className="text-right px-4 py-3">İşlem</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-[13px]">
                 {filteredSessions.length === 0 ? (
-                  <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">Seans kaydı bulunamadı.</td></tr>
+                  <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">Kayıt bulunamadı.</td></tr>
                 ) : filteredSessions.map((s) => {
                   const isDone = s.status === 'tamamlandi';
                   const isFuture = isSessionInFuture(s.session_date, s.session_time);
@@ -1535,11 +1537,11 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                                 : s.status === 'ertelendi'
                                 ? 'Ertelendi'
                                 : s.status === 'iptal'
-                                ? 'İptal Edildi'
+                                ? 'İptal edildi'
                                 : s.status === 'gelmedi'
                                 ? 'Gelmedi'
                                 : isFuture
-                                ? '● Bekliyor (Gelecek)'
+                                ? '● Bekliyor'
                                 : 'Tamamla'}
                             </span>
                             <ChevronDown size={10} />
@@ -1580,7 +1582,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                                 className="w-full px-2 py-1 text-left text-[11px] font-semibold text-rose-600 hover:bg-rose-50 rounded-lg flex items-center gap-1.5 cursor-pointer"
                               >
                                 <XCircle size={12} className="text-rose-500" />
-                                <span>İptal Edildi</span>
+                                <span>İptal edildi</span>
                               </button>
                               <div className="my-1 border-t border-slate-100" />
                               <button
@@ -1600,7 +1602,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                           <button 
                             onClick={() => openSingleCopy(s)} 
                             className="p-1.5 rounded-lg hover:bg-emerald-50 text-gray-400 hover:text-emerald-600 cursor-pointer" 
-                            title="Randevuyu Geleceğe Kopyala"
+                            title="Başka tarihe kopyala"
                           >
                             <Copy size={13} />
                           </button>
@@ -1619,28 +1621,28 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
       {/* ═══ Copy Week Modal (Geleceğe Çoğalt) ═══ */}
       {showCopyWeekModal && (
-        <ModalShell title="Haftalık Randevuları Geleceğe Çoğalt" onClose={() => setShowCopyWeekModal(false)}>
+        <ModalShell title="Haftayı sonraki haftalara kopyala" onClose={() => setShowCopyWeekModal(false)}>
           <div className="space-y-4">
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-slate-400">Kaynak Hafta</span>
+                <span className="text-[11px] font-semibold text-slate-400">Kaynak hafta</span>
                 <span className="text-[12px] font-bold text-slate-800">{weekLabel}</span>
               </div>
               <p className="text-[12px] text-slate-600 mt-1">
-                Bu haftada toplam <b className="text-slate-900 font-bold">{sessions.filter(s => weekDays.map(d => formatDate(d)).includes(s.session_date) && s.status !== 'iptal').length} adet</b> aktif randevu bulunmaktadır.
+                Bu haftadaki aktif kayıt: <b className="text-slate-900 font-bold">{sessions.filter(s => weekDays.map(d => formatDate(d)).includes(s.session_date) && s.status !== 'iptal').length}</b>
               </p>
             </div>
 
             <div>
               <label className="block text-[12px] font-semibold text-slate-700 mb-2">
-                Bu randevular önümüzdeki kaç haftaya kopyalansın?
+                Kaç hafta ileriye kopyalansın?
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { count: 1, label: '1 Hafta (Gelecek Hafta)' },
-                  { count: 2, label: '2 Hafta Boyunca' },
-                  { count: 4, label: '4 Hafta (1 Ay Boyunca)' },
-                  { count: 8, label: '8 Hafta (2 Ay Boyunca)' },
+                  { count: 1, label: '1 hafta' },
+                  { count: 2, label: '2 hafta' },
+                  { count: 4, label: '4 hafta (1 ay)' },
+                  { count: 8, label: '8 hafta (2 ay)' },
                 ].map(opt => (
                   <button
                     key={opt.count}
@@ -1650,15 +1652,15 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                     className="p-3 rounded-xl border border-slate-200 hover:border-slate-400 hover:bg-slate-50 text-left transition-all cursor-pointer disabled:opacity-50"
                   >
                     <p className="font-bold text-slate-900 text-[13px]">{opt.label}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Her seans aynı gün ve saatinde oluşturulur</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">Aynı gün ve saatte oluşturulur</p>
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/60 text-[11px] text-slate-500 space-y-1">
-              <p className="font-semibold text-slate-700">Otomatik Çakışma Koruması:</p>
-              <p>Gelecek haftalarda {sector.clientSingular.toLowerCase()} veya {sector.staffSingular.toLowerCase()} dolu olduğu saatler tespit edilerek çakışmalar otomatik olarak atlanır, çift randevu oluşmaz.</p>
+              <p className="font-semibold text-slate-700">Çakışmalar:</p>
+              <p>{sector.clientSingular} ya da {lc(sector.staffSingular)} için dolu olan saatler atlanır.</p>
             </div>
 
             <div className="flex justify-end pt-3 border-t border-slate-100">
@@ -1676,7 +1678,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
       {/* ═══ Copy Single Session Modal ═══ */}
       {showCopySessionModal && sessionToCopy && (
-        <ModalShell title="Randevuyu Kopyala" onClose={() => { setShowCopySessionModal(false); setSessionToCopy(null); }}>
+        <ModalShell title="Kopyala" onClose={() => { setShowCopySessionModal(false); setSessionToCopy(null); }}>
           <form onSubmit={handleCopySingleSessionCustom} className="space-y-4 text-[13px]">
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <div className="flex items-center justify-between">
@@ -1687,23 +1689,23 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                 Mevcut: <span className="font-semibold text-slate-800">{new Date(sessionToCopy.session_date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</span> saat <span className="font-semibold text-slate-800 font-mono">{sessionToCopy.session_time?.substring(0, 5)}</span>
               </p>
               {sessionToCopy.therapist && (
-                <p className="text-[11px] text-slate-500">Terapist: {sessionToCopy.therapist.full_name}</p>
+                <p className="text-[11px] text-slate-500">{sector.staffSingular}: {sessionToCopy.therapist.full_name}</p>
               )}
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-[12px] font-semibold text-slate-700">Hedef Randevu Tarihi *</label>
-                <span className="text-[11px] text-emerald-700 font-medium">Varsayılan: Haftaya Aynı Gün</span>
+                <label className="text-[12px] font-semibold text-slate-700">Yeni tarih *</label>
+                <span className="text-[11px] text-emerald-700 font-medium">Varsayılan: bir hafta sonra</span>
               </div>
 
               {/* Quick Week Selectors */}
               <div className="grid grid-cols-4 gap-1.5 mb-2">
                 {[
-                  { weeks: 1, label: '+1 Hafta' },
-                  { weeks: 2, label: '+2 Hafta' },
-                  { weeks: 3, label: '+3 Hafta' },
-                  { weeks: 4, label: '+4 Hafta' },
+                  { weeks: 1, label: '+1 hafta' },
+                  { weeks: 2, label: '+2 hafta' },
+                  { weeks: 3, label: '+3 hafta' },
+                  { weeks: 4, label: '+4 hafta' },
                 ].map(btn => {
                   const targetStr = formatDate(addDays(new Date(sessionToCopy.session_date + 'T00:00:00'), btn.weeks * 7));
                   const isSelected = copySessionDate === targetStr;
@@ -1736,8 +1738,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-[12px] font-semibold text-slate-700">Hedef Randevu Saati *</label>
-                <span className="text-[11px] text-slate-400">Varsayılan: Aynı Saat</span>
+                <label className="text-[12px] font-semibold text-slate-700">Yeni saat *</label>
+                <span className="text-[11px] text-slate-400">Varsayılan: aynı saat</span>
               </div>
 
               {/* Quick Time Chips */}
@@ -1786,7 +1788,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                 disabled={copyingSingle}
                 className="h-9 px-5 rounded-lg text-[12px] font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer shadow-2xs"
               >
-                {copyingSingle ? 'Kopyalanıyor...' : 'Randevuyu Kopyala & Kaydet'}
+                {copyingSingle ? 'Kopyalanıyor...' : 'Kopyala'}
               </button>
             </div>
           </form>
@@ -1799,9 +1801,9 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
         onClose={() => setShowDeleteModal(false)}
         onConfirm={confirmDeleteSession}
         isLoading={deleting}
-        title="Seansı Takvimden Sil"
-        message="Bu seans randevusunu takvimden kalıcı olarak silmek istediğinize emin misiniz?"
-        confirmText="Evet, Seansı Sil"
+        title={`${sector.sessionSingular} silinsin mi?`}
+        message="Kayıt takvimden kalıcı olarak silinecek."
+        confirmText="Sil"
         cancelText="Vazgeç"
         type="danger"
       />

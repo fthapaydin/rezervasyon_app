@@ -65,7 +65,7 @@ export default function OfflineBanner() {
     return (
       <div className="fixed top-0 inset-x-0 z-[9999] bg-emerald-600 text-white px-4 py-2 text-xs font-semibold shadow-lg flex items-center justify-center gap-2 animate-in slide-in-from-top duration-300">
         <Wifi size={15} className="" />
-        <span>İnternet bağlantınız yeniden kuruldu. Verileriniz güncel.</span>
+        <span>Bağlantı yeniden kuruldu.</span>
       </div>
     );
   }
@@ -78,9 +78,9 @@ export default function OfflineBanner() {
           <WifiOff size={14} className="text-white" />
         </div>
         <div>
-          <span className="font-bold tracking-wider">İnternet Bağlantısı Yok:</span>
+          <span className="font-bold tracking-wider">İnternet bağlantısı yok.</span>
           <span className="ml-1.5 opacity-90">
-            Şu anda çevrimdışısınız. Bağlantınız geri geldiğinde randevu ve bildirimleriniz otomatik eşitlenecektir.
+            Bağlantı geri geldiğinde veriler eşitlenir.
           </span>
         </div>
       </div>
@@ -91,7 +91,7 @@ export default function OfflineBanner() {
         className="h-7 px-3 rounded-lg bg-white text-slate-900 hover:bg-amber-50 font-bold text-[11px] flex items-center gap-1.5 transition-all cursor-pointer shrink-0 disabled:opacity-50"
       >
         <RefreshCw size={12} className={checking ? 'animate-spin' : ''} />
-        <span>{checking ? 'Kontrol Ediliyor...' : 'Bağlantıyı Yenile'}</span>
+        <span>{checking ? 'Kontrol ediliyor...' : 'Yeniden dene'}</span>
       </button>
     </div>
   );
