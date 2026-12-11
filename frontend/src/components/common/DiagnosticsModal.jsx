@@ -84,7 +84,7 @@ export default function DiagnosticsModal({ isOpen, onClose, clinic, onRefreshDat
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold text-slate-900">Sistem & Özellik Otomatik Teşhis Paneli</h2>
-                <span className="px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="px-2 py-0.5 text-2xs font-semibold tracking-wider rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
                   Canlı Test
                 </span>
               </div>

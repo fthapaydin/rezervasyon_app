@@ -1,3 +1,4 @@
+// OTOMATİK KOPYA — kaynak: rezervasyon_app/shared/sectorUtils.js. Burada düzenlemeyin.
 /**
  * Çoklu Branş & Dinamik Sektör Şablon Motoru (sectorUtils.js)
  * -----------------------------------------------------------
@@ -12,7 +13,7 @@ export const SECTOR_PRESETS = {
     id: 'fizyoterapi',
     badge: 'Fizyoterapi & Rehabilitasyon',
     shortLabel: 'Fizyoterapi',
-    icon: '🩺',
+    icon: '',
     clientSingular: 'Hasta',
     clientPlural: 'Hastalar',
     clientManagementTitle: 'Hasta Yönetimi',
@@ -25,18 +26,18 @@ export const SECTOR_PRESETS = {
     servicePlural: 'Tedavi & Hizmetler',
     serviceSubtitle: 'Sunduğunuz fizyoterapi ve rehabilitasyon hizmetlerini düzenleyin',
     businessSingular: 'Klinik',
-    businessSystemTitle: 'KLİNİK YÖNETİM SİSTEMİ',
-    navSectionTitle: 'KLİNİK YÖNETİMİ',
+    businessSystemTitle: 'Klinik Yönetim Sistemi',
+    navSectionTitle: 'Klinik Yönetimi',
     complaintLabel: 'Şikayeti / Ön Tanı',
     complaintPlaceholder: 'Bel fıtığı, Boyun düzleşmesi, Ön çapraz bağ rehabilitasyonu...',
     quickTags: [
-      '🦴 Bel / Fıtık',
-      '💆‍♂️ Boyun Ağrısı',
-      '🦵 Diz & Menisküs',
-      '🏃 Omuz / Kol',
-      '📐 Postür & Skolyoz',
-      '🦶 Ayak / Topuk Dikeni',
-      '✨ Genel Kontrol'
+      'Bel / Fıtık',
+      'Boyun Ağrısı',
+      'Diz & Menisküs',
+      'Omuz / Kol',
+      'Postür & Skolyoz',
+      'Ayak / Topuk Dikeni',
+      'Genel Kontrol'
     ],
     clinicalMetrics: [
       { id: 'vas_pain', label: 'VAS Ağrı Skoru (1-10)', type: 'range', min: 1, max: 10, default: 5, unit: '/10' },
@@ -71,7 +72,7 @@ export const SECTOR_PRESETS = {
     id: 'diyetisyen',
     badge: 'Beslenme & Diyet Danışmanlığı',
     shortLabel: 'Diyetisyen',
-    icon: '🥗',
+    icon: '',
     clientSingular: 'Danışan',
     clientPlural: 'Danışanlar',
     clientManagementTitle: 'Danışan Yönetimi',
@@ -84,18 +85,18 @@ export const SECTOR_PRESETS = {
     servicePlural: 'Beslenme Programları',
     serviceSubtitle: 'Sunduğunuz diyet paketlerini ve ölçüm hizmetlerini düzenleyin',
     businessSingular: 'Merkez',
-    businessSystemTitle: 'DİYET & DANIŞMANLIK SİSTEMİ',
-    navSectionTitle: 'MERKEZ YÖNETİMİ',
+    businessSystemTitle: 'Diyet & Danışmanlık Sistemi',
+    navSectionTitle: 'Merkez Yönetimi',
     complaintLabel: 'Hedef / Beslenme Öyküsü',
     complaintPlaceholder: 'Kilo verme, İnsülin direnci, Sporcu beslenmesi, Gebelik takibi...',
     quickTags: [
-      '🥗 Kilo Kontrolü & Zayıflama',
-      '📊 InBody Vücut Analizi',
-      '💪 Sporcu Beslenmesi',
-      '🩸 İnsülin Direnci / Diyabet',
-      '🤰 Gebelik & Emzirme',
-      '🌱 Eliminasyon / Fonksiyonel',
-      '✨ Kontrol Görüşmesi'
+      'Kilo Kontrolü & Zayıflama',
+      'InBody Vücut Analizi',
+      'Sporcu Beslenmesi',
+      'İnsülin Direnci / Diyabet',
+      'Gebelik & Emzirme',
+      'Eliminasyon / Fonksiyonel',
+      'Kontrol Görüşmesi'
     ],
     clinicalMetrics: [
       { id: 'height', label: 'Boy (cm)', type: 'number', placeholder: 'Örn: 172', unit: 'cm' },
@@ -131,7 +132,7 @@ export const SECTOR_PRESETS = {
     id: 'psikoloji',
     badge: 'Psikolojik Danışmanlık & Terapi',
     shortLabel: 'Psikolog',
-    icon: '🧠',
+    icon: '',
     clientSingular: 'Danışan',
     clientPlural: 'Danışanlar',
     clientManagementTitle: 'Danışan Yönetimi',
@@ -144,18 +145,18 @@ export const SECTOR_PRESETS = {
     servicePlural: 'Terapi Seansları',
     serviceSubtitle: 'Bireysel, çift ve çocuk terapi seans formatlarını düzenleyin',
     businessSingular: 'Merkez',
-    businessSystemTitle: 'PSİKOLOJİK DANIŞMANLIK SİSTEMİ',
-    navSectionTitle: 'MERKEZ YÖNETİMİ',
+    businessSystemTitle: 'Psikolojik Danışmanlık Sistemi',
+    navSectionTitle: 'Merkez Yönetimi',
     complaintLabel: 'Danışmanlık Konusu / Başvuru Nedeni',
     complaintPlaceholder: 'Kaygı, Depresyon, Panik atak, Çift terapisi, Özgüven...',
     quickTags: [
-      '🧠 Bireysel Terapi',
-      '👥 Çift & Aile Terapisi',
-      '🧸 Çocuk & Ergen Terapisi',
-      '⚡ Anksiyete & Panik Atak',
-      '🌧️ Depresyon & Yas Süreci',
-      '💻 Online Terapi',
-      '✨ Ön Görüşme'
+      'Bireysel Terapi',
+      'Çift & Aile Terapisi',
+      'Çocuk & Ergen Terapisi',
+      'Anksiyete & Panik Atak',
+      'Depresyon & Yas Süreci',
+      'Online Terapi',
+      'Ön Görüşme'
     ],
     clinicalMetrics: [
       { id: 'mood_score', label: 'Seans Duygudurum Puanı (1-10)', type: 'range', min: 1, max: 10, default: 6, unit: '/10' },
@@ -189,7 +190,7 @@ export const SECTOR_PRESETS = {
     id: 'pilates',
     badge: 'Reformer Pilates & Yoga Stüdyosu',
     shortLabel: 'Pilates & Yoga',
-    icon: '🧘‍♀️',
+    icon: '',
     clientSingular: 'Üye',
     clientPlural: 'Üyeler',
     clientManagementTitle: 'Üye Yönetimi',
@@ -202,18 +203,18 @@ export const SECTOR_PRESETS = {
     servicePlural: 'Ders Programları',
     serviceSubtitle: 'Birebir reformer, düet ders ve grup paketlerini düzenleyin',
     businessSingular: 'Stüdyo',
-    businessSystemTitle: 'PİLATES & YOGA STÜDYO SİSTEMİ',
-    navSectionTitle: 'STÜDYO YÖNETİMİ',
+    businessSystemTitle: 'Pilates & Yoga Stüdyo Sistemi',
+    navSectionTitle: 'Stüdyo Yönetimi',
     complaintLabel: 'Hedef / Katılım Nedeni',
     complaintPlaceholder: 'Sıkılaşma, Postür düzeltme, Boyun/Bel rahatlatma, Esneklik...',
     quickTags: [
-      '🧘‍♀️ Birebir Reformer (1:1)',
-      '👯‍♀️ Düet Reformer (1:2)',
-      '🤸 Mat Pilates & Core',
-      '🧘 Vinyasa / Hatha Yoga',
-      '🤰 Hamile Pilatesi',
-      '📐 Postür & Omurga Düzeltme',
-      '✨ Deneme Dersi'
+      'Birebir Reformer (1:1)',
+      'Düet Reformer (1:2)',
+      'Mat Pilates & Core',
+      'Vinyasa / Hatha Yoga',
+      'Hamile Pilatesi',
+      'Postür & Omurga Düzeltme',
+      'Deneme Dersi'
     ],
     clinicalMetrics: [
       { id: 'flexibility_score', label: 'Esneklik Skoru (1-10)', type: 'range', min: 1, max: 10, default: 6, unit: '/10' },
@@ -247,7 +248,7 @@ export const SECTOR_PRESETS = {
     id: 'guzellik',
     badge: 'Güzellik, Estetik & Cilt Bakımı',
     shortLabel: 'Güzellik Merkezi',
-    icon: '✨',
+    icon: '',
     clientSingular: 'Danışan',
     clientPlural: 'Danışanlar',
     clientManagementTitle: 'Danışan Yönetimi',
@@ -260,18 +261,18 @@ export const SECTOR_PRESETS = {
     servicePlural: 'İşlemler & Paketler',
     serviceSubtitle: 'Lazer, cilt bakımı ve bölgesel incelme seanslarını düzenleyin',
     businessSingular: 'Merkez',
-    businessSystemTitle: 'GÜZELLİK & ESTETİK YÖNETİM SİSTEMİ',
-    navSectionTitle: 'MERKEZ YÖNETİMİ',
+    businessSystemTitle: 'Güzellik & Estetik Yönetim Sistemi',
+    navSectionTitle: 'Merkez Yönetimi',
     complaintLabel: 'İşlem Tercihi / İhtiyaç',
     complaintPlaceholder: 'Lazer epilasyon, Medikal cilt bakımı, Hydrafacial, Bölgesel incelme...',
     quickTags: [
-      '✨ Medikal Cilt Bakımı',
-      '⚡ Lazer Epilasyon',
-      '💧 Hydrafacial Derin Temizlik',
-      '🔥 Bölgesel İncelme (G5 / Lenf)',
-      '👁️ Kaş Tasarım & Kirpik Lifting',
-      '💆‍♀️ Masaj & Rahatlama',
-      '✨ Ön Görüşme & Cilt Analizi'
+      'Medikal Cilt Bakımı',
+      'Lazer Epilasyon',
+      'Hydrafacial Derin Temizlik',
+      'Bölgesel İncelme (G5 / Lenf)',
+      'Kaş Tasarım & Kirpik Lifting',
+      'Masaj & Rahatlama',
+      'Ön Görüşme & Cilt Analizi'
     ],
     clinicalMetrics: [
       { id: 'skin_type', label: 'Cilt Tipi', type: 'text', placeholder: 'Örn: Karma, Kuru, Hassas, Akneye Meyilli' },
@@ -305,7 +306,7 @@ export const SECTOR_PRESETS = {
     id: 'dis',
     badge: 'Diş Kliniği & Ağız Sağlığı',
     shortLabel: 'Diş Kliniği',
-    icon: '🦷',
+    icon: '',
     clientSingular: 'Hasta',
     clientPlural: 'Hastalar',
     clientManagementTitle: 'Hasta Yönetimi',
@@ -318,18 +319,18 @@ export const SECTOR_PRESETS = {
     servicePlural: 'Diş Tedavileri',
     serviceSubtitle: 'Dolgu, kanal, implant ve estetik diş hekimliği işlemlerini düzenleyin',
     businessSingular: 'Klinik',
-    businessSystemTitle: 'DİŞ KLİNİĞİ YÖNETİM SİSTEMİ',
-    navSectionTitle: 'KLİNİK YÖNETİMİ',
+    businessSystemTitle: 'Diş Kliniği Yönetim Sistemi',
+    navSectionTitle: 'Klinik Yönetimi',
     complaintLabel: 'Şikayet / Tedavi Talebi',
     complaintPlaceholder: 'Diş ağrısı, Dolgu, Diş beyazlatma, İmplant, 20lik diş...',
     quickTags: [
-      '🦷 Rutin Muayene & Kontrol',
-      '💎 Diş Taşı Temizliği & Polisaj',
-      '✨ Diş Beyazlatma (Bleaching)',
-      '🩹 Kompozit Dolgu',
-      '⚡ Kanal Tedavisi (Endodonti)',
-      '🔩 İmplant & Cerrahi',
-      '🚨 Acil Diş Ağrısı'
+      'Rutin Muayene & Kontrol',
+      'Diş Taşı Temizliği & Polisaj',
+      'Diş Beyazlatma (Bleaching)',
+      'Kompozit Dolgu',
+      'Kanal Tedavisi (Endodonti)',
+      'İmplant & Cerrahi',
+      'Acil Diş Ağrısı'
     ],
     clinicalMetrics: [
       { id: 'tooth_number', label: 'Diş Numarası / Bölge', type: 'text', placeholder: 'Örn: 16 No Molar, Üst Ön Bölge' },
@@ -362,7 +363,7 @@ export const SECTOR_PRESETS = {
     id: 'dil_konusma',
     badge: 'Dil, Konuşma & Ergoterapi',
     shortLabel: 'Dil & Konuşma',
-    icon: '🗣️',
+    icon: '',
     clientSingular: 'Danışan',
     clientPlural: 'Danışanlar',
     clientManagementTitle: 'Danışan Yönetimi',
@@ -375,17 +376,17 @@ export const SECTOR_PRESETS = {
     servicePlural: 'Terapi & Değerlendirmeler',
     serviceSubtitle: 'Dil konuşma, duyu bütünleme ve ergoterapi seanslarını düzenleyin',
     businessSingular: 'Merkez',
-    businessSystemTitle: 'TERAPİ & REHABİLİTASYON SİSTEMİ',
-    navSectionTitle: 'MERKEZ YÖNETİMİ',
+    businessSystemTitle: 'Terapi & Rehabilitasyon Sistemi',
+    navSectionTitle: 'Merkez Yönetimi',
     complaintLabel: 'Değerlendirme / Terapi Alanı',
     complaintPlaceholder: 'Gecikmiş konuşma, Artikülasyon, Kekemelik, Duyu bütünleme...',
     quickTags: [
-      '🗣️ Dil & Konuşma Değerlendirmesi',
-      '🔤 Artikülasyon / Harf Söyleyememe',
-      '💬 Gecikmiş Konuşma Terapisi',
-      '🌊 Akıcılık / Kekemelik Terapisi',
-      '🧩 Ergoterapi & Duyu Bütünleme',
-      '✨ Veli Görüşmesi & Takip'
+      'Dil & Konuşma Değerlendirmesi',
+      'Artikülasyon / Harf Söyleyememe',
+      'Gecikmiş Konuşma Terapisi',
+      'Akıcılık / Kekemelik Terapisi',
+      'Ergoterapi & Duyu Bütünleme',
+      'Veli Görüşmesi & Takip'
     ],
     clinicalMetrics: [
       { id: 'target_phoneme', label: 'Çalışılan Ses / Fonem', type: 'text', placeholder: 'Örn: /r/, /s/, /k/ sesleri' },
@@ -420,7 +421,7 @@ export const SECTOR_PRESETS = {
     themeColor: '#d97706',
     badge: 'Berber, Erkek & Kadın Kuaför Salonu',
     shortLabel: 'Berber & Kuaför',
-    icon: '💈',
+    icon: '',
     clientSingular: 'Müşteri',
     clientPlural: 'Müşteriler',
     clientManagementTitle: 'Müşteri Yönetimi',
@@ -433,20 +434,20 @@ export const SECTOR_PRESETS = {
     servicePlural: 'Saç, Sakal & Bakım Hizmetleri',
     serviceSubtitle: 'Saç kesimi, sakal tıraşı, boya ve damat paketlerini düzenleyin',
     businessSingular: 'Salon',
-    businessSystemTitle: 'BERBER & KUAFÖR RANDEVU SİSTEMİ',
-    navSectionTitle: 'SALON YÖNETİMİ',
+    businessSystemTitle: 'Berber & Kuaför Randevu Sistemi',
+    navSectionTitle: 'Salon Yönetimi',
     sessionSingular: 'Randevu',
     sessionPlural: 'Randevular',
     complaintLabel: 'Kesim Stili / İşlem Tercihi',
     complaintPlaceholder: 'Skin fade, Yanlar 0.5 numara, Sıcak havlu sakal, Damat paketi, Boya kodu...',
     quickTags: [
-      '✂️ Saç Kesimi (Fade / Anatomik)',
-      '🪒 Sakal & Sıcak Havlu Tıraşı',
-      '💈 Saç + Sakal Komple Bakım',
-      '🧖‍♂️ Buharlı Cilt Bakımı & Maske',
-      '🎨 Saç Boyama / Keratin Bakım',
-      '🤵 VIP Damat Tıraşı Paketi',
-      '👦 Çocuk Saç Kesimi'
+      'Saç Kesimi (Fade / Anatomik)',
+      'Sakal & Sıcak Havlu Tıraşı',
+      'Saç + Sakal Komple Bakım',
+      'Buharlı Cilt Bakımı & Maske',
+      'Saç Boyama / Keratin Bakım',
+      'VIP Damat Tıraşı Paketi',
+      'Çocuk Saç Kesimi'
     ],
     clinicalMetrics: [
       { id: 'cut_style', label: 'Tercih Edilen Kesim / Makine No', type: 'text', placeholder: 'Örn: Yanlar 0.5 mid-fade, üstler makas' },
@@ -482,9 +483,9 @@ export const SECTOR_PRESETS = {
     category: 'hizmet_spor',
     brandName: 'SahaTim',
     themeColor: '#16a34a',
-    badge: 'Halı Saha, Tenis Kortu & Spor Tesisleri',
-    shortLabel: 'Halı Saha & Spor',
-    icon: '⚽',
+    badge: 'Halı Saha & Futbol Tesisleri',
+    shortLabel: 'Halı Saha',
+    icon: '',
     clientSingular: 'Kaptan / Takım',
     clientPlural: 'Takımlar & Kaptanlar',
     clientManagementTitle: 'Takım & Abone Yönetimi',
@@ -497,20 +498,20 @@ export const SECTOR_PRESETS = {
     servicePlural: 'Saha Saatleri & Paketler',
     serviceSubtitle: 'Gündüz/gece saha kiralama ücretlerini ve abone paketlerini düzenleyin',
     businessSingular: 'Tesis',
-    businessSystemTitle: 'HALI SAHA & SPOR TESİSİ SİSTEMİ',
-    navSectionTitle: 'TESİS YÖNETİMİ',
+    businessSystemTitle: 'Halı Saha & Spor Tesisi Sistemi',
+    navSectionTitle: 'Tesis Yönetimi',
     sessionSingular: 'Maç Saati',
     sessionPlural: 'Maç Rezervasyonları',
     complaintLabel: 'Takım Adı / Abonelik & Ekipman Notu',
     complaintPlaceholder: 'Örn: Yıldızlar FC (7x7), Kapora 500₺ alındı, 2 kaleci eldiveni + yelek...',
     quickTags: [
-      '⚽ Akşam Maçı (Işıklı Saha)',
-      '📅 Haftalık Sabit Abone Takım',
-      '☀️ Gündüz / Öğrenci İndirimli Saat',
-      '🏆 Turnuva & Şirket Maçı',
-      '🧤 Krampon & Kaleci Ekipman Talebi',
-      '📹 Maç Video Kayıt Hizmeti',
-      '🎾 Kort / Salon Kiralama'
+      'Akşam Maçı (Işıklı Saha)',
+      'Haftalık Sabit Abone Takım',
+      'Gündüz / Öğrenci İndirimli Saat',
+      'Turnuva & Şirket Maçı',
+      'Krampon & Kaleci Ekipman Talebi',
+      'Maç Video Kayıt Hizmeti',
+      'Kort / Salon Kiralama'
     ],
     clinicalMetrics: [
       { id: 'team_name', label: 'Takım Adı & Oyuncu Sayısı', type: 'text', placeholder: 'Örn: Kuzey Gücü FC (7v7 - 14 Kişi)' },
@@ -539,8 +540,162 @@ export const SECTOR_PRESETS = {
       demoRolePlaceholder: 'Örn: Tesis Müdürü Kemal Arslan',
       demoBusinessPlaceholder: 'Örn: Arena Halı Saha & Spor Tesisleri'
     }
+  },
+
+  kort: {
+    id: 'kort',
+    category: 'hizmet_spor',
+    brandName: 'KortTim',
+    themeColor: '#4b7a9c',
+    badge: 'Tenis, Padel & Squash Kortları',
+    shortLabel: 'Tenis & Padel',
+    icon: '',
+    clientSingular: 'Üye',
+    clientPlural: 'Üyeler',
+    clientManagementTitle: 'Üye Yönetimi',
+    clientSubtitle: 'Üyeleri, abonelikleri ve ders paketlerini yönetin',
+    staffSingular: 'Kort',
+    staffPlural: 'Kortlar',
+    staffTitle: 'Kort',
+    staffSubtitle: 'Kortları, antrenörleri ve açılış saatlerini yönetin',
+    serviceSingular: 'Kiralama / Ders',
+    servicePlural: 'Kort Kiralama & Dersler',
+    serviceSubtitle: 'Saatlik kort ücretlerini, özel dersleri ve grup derslerini düzenleyin',
+    businessSingular: 'Tesis',
+    businessSystemTitle: 'Kort Rezervasyon Sistemi',
+    navSectionTitle: 'Tesis Yönetimi',
+    sessionSingular: 'Rezervasyon',
+    sessionPlural: 'Rezervasyonlar',
+    complaintLabel: 'Not',
+    complaintPlaceholder: 'Örn: Çiftler maçı, raket kiralanacak',
+    quickTags: ['Tekler', 'Çiftler', 'Özel ders', 'Grup dersi', 'Raket kiralama'],
+    clinicalMetrics: [
+      { id: 'level', label: 'Seviye', type: 'text', placeholder: 'Örn: Başlangıç, orta, ileri' },
+      { id: 'member_notes', label: 'Üye notu', type: 'textarea', placeholder: 'Örn: Hafta içi akşamları tercih ediyor' }
+    ],
+    suggestedPackages: [
+      { name: '8 Ders Paketi', sessions: 8, price: 9600, discountLabel: 'Ders paketi' },
+      { name: 'Aylık Sabit Kort (4 Saat)', sessions: 4, price: 3600, discountLabel: 'Sabit gün ve saat' }
+    ],
+    sampleServices: [
+      { name: 'Kort Kiralama (60 dk)', price: 900, duration_minutes: 60 },
+      { name: 'Kort Kiralama – Işıklı (60 dk)', price: 1100, duration_minutes: 60 },
+      { name: 'Özel Ders (60 dk)', price: 1500, duration_minutes: 60 },
+      { name: 'Grup Dersi (90 dk)', price: 700, duration_minutes: 90 }
+    ],
+    marketing: {
+      heroBadge: 'Tenis, Padel ve Squash Kortları İçin',
+      heroTitle: 'Kort Takviminizi Tek Ekrandan Yönetin',
+      heroHighlight: 'Çakışma Yok, Boş Saat Yok',
+      heroDesc: 'Üyeleriniz boş kort saatlerini görüp rezervasyon yapsın; dersler, abonelikler ve tahsilatlar tek yerde tutulsun.',
+      portalHeadline: 'Boş Kort Saatlerini Görün, Hemen Rezervasyon Yapın',
+      portalSub: 'Kortların doluluk durumunu canlı inceleyin ve saatinizi ayırtın.',
+      demoRolePlaceholder: 'Örn: Tesis Müdürü Deniz Kaya',
+      demoBusinessPlaceholder: 'Örn: Merkez Tenis Kulübü'
+    }
+  },
+
+  genel: {
+    id: 'genel',
+    category: 'hizmet_spor',
+    brandName: 'RandevuTim',
+    themeColor: '#386e5e',
+    badge: 'Randevuyla Çalışan Her İşletme',
+    shortLabel: 'Diğer İşletmeler',
+    icon: '',
+    clientSingular: 'Müşteri',
+    clientPlural: 'Müşteriler',
+    clientManagementTitle: 'Müşteri Yönetimi',
+    clientSubtitle: 'Müşteri kayıtlarını, geçmiş randevuları ve notları yönetin',
+    staffSingular: 'Personel',
+    staffPlural: 'Personel',
+    staffTitle: '',
+    staffSubtitle: 'Çalışanları, odaları veya ekipmanları ve çalışma saatlerini yönetin',
+    serviceSingular: 'Hizmet',
+    servicePlural: 'Hizmetler',
+    serviceSubtitle: 'Sunduğunuz hizmetleri, sürelerini ve fiyatlarını düzenleyin',
+    businessSingular: 'İşletme',
+    businessSystemTitle: 'Randevu Sistemi',
+    navSectionTitle: 'İşletme',
+    sessionSingular: 'Randevu',
+    sessionPlural: 'Randevular',
+    complaintLabel: 'Not',
+    complaintPlaceholder: 'Randevuyla ilgili not',
+    quickTags: ['İlk randevu', 'Tekrar eden müşteri', 'Acil'],
+    clinicalMetrics: [
+      { id: 'customer_notes', label: 'Müşteri notu', type: 'textarea', placeholder: 'Tercihler, dikkat edilecekler…' }
+    ],
+    suggestedPackages: [
+      { name: '5’li Paket', sessions: 5, price: 2250, discountLabel: '%10 indirimli' },
+      { name: '10’lu Paket', sessions: 10, price: 4000, discountLabel: '%20 indirimli' }
+    ],
+    sampleServices: [
+      { name: 'Standart Hizmet (30 dk)', price: 500, duration_minutes: 30 },
+      { name: 'Uzun Hizmet (60 dk)', price: 900, duration_minutes: 60 },
+      { name: 'Ön Görüşme (15 dk)', price: 0, duration_minutes: 15 }
+    ],
+    marketing: {
+      heroBadge: 'Randevuyla Çalışan Her İşletme İçin',
+      heroTitle: 'Randevularınızı Tek Ekrandan Yönetin',
+      heroHighlight: 'Telefon Trafiği Olmadan',
+      heroDesc: 'Müşterileriniz boş saatleri görüp randevu alsın; takvim, müşteri kayıtları ve tahsilatlar tek yerde dursun.',
+      portalHeadline: 'Boş Saatleri Görün, Randevunuzu Alın',
+      portalSub: 'İşletmenin müsait saatlerini canlı inceleyin ve size uygun saati seçin.',
+      demoRolePlaceholder: 'Örn: Ayşe Demir',
+      demoBusinessPlaceholder: 'Örn: Demir Danışmanlık'
+    }
   }
 };
+
+/* ------------------------------------------------------------------
+ * Modüller
+ * ------------------------------------------------------------------
+ * Her işletme yalnızca ihtiyacı olan bölümleri görür. Varsayılanlar
+ * sektöre göre gelir, işletme Ayarlar > Modüller'den açıp kapatabilir.
+ * Kayıt yeri: clinics.working_days.modules  (ör. { payments: false })
+ * Çekirdek bölümler (takvim, müşteriler, hizmetler, ekip, ayarlar) kapatılamaz.
+ */
+export const MODULES = [
+  { key: 'online_booking', label: 'Online randevu', description: 'Herkese açık randevu sayfası ve gelen talepler ekranı.', tabs: ['requests'] },
+  { key: 'payments', label: 'Ödeme ve kasa', description: 'Tahsilat, borç/alacak takibi ve makbuz.', tabs: ['payments'] },
+  { key: 'packages', label: 'Paketler', description: 'Çok seanslı paket satışı ve kalan hak takibi.', tabs: [] },
+  { key: 'client_records', label: 'Müşteri kartı alanları', description: 'Sektöre özel ölçüm, anamnez ve not alanları.', tabs: [] },
+  { key: 'reports', label: 'Raporlar', description: 'Gelir, doluluk ve personel istatistikleri.', tabs: ['reports'] },
+  { key: 'reminders', label: 'WhatsApp hatırlatma', description: 'Randevu öncesi tek tıkla WhatsApp mesajı.', tabs: [] }
+];
+
+const ALL_ON = Object.fromEntries(MODULES.map((m) => [m.key, true]));
+
+export const SECTOR_MODULE_DEFAULTS = {
+  hali_saha: { packages: false, client_records: false },
+  kort: { client_records: false },
+  berber: { client_records: true },
+  genel: { packages: false, client_records: false }
+};
+
+export const CORE_TABS = ['dashboard', 'sessions', 'patients', 'treatments', 'staff', 'settings'];
+
+export function getClinicModules(clinic) {
+  const wd = clinic?.working_schedule || clinic?.working_days;
+  const sectorKey = (wd && typeof wd === 'object' && SECTOR_PRESETS[wd.sector_type]) ? wd.sector_type : 'fizyoterapi';
+  const overrides = (wd && typeof wd === 'object' && wd.modules && typeof wd.modules === 'object') ? wd.modules : {};
+  const result = { ...ALL_ON, ...(SECTOR_MODULE_DEFAULTS[sectorKey] || {}) };
+  for (const key of Object.keys(ALL_ON)) {
+    if (typeof overrides[key] === 'boolean') result[key] = overrides[key];
+  }
+  return result;
+}
+
+export function isModuleEnabled(clinic, key) {
+  return getClinicModules(clinic)[key] !== false;
+}
+
+/** Bir sekme (dashboard, payments …) bu işletmede görünür mü? */
+export function isTabEnabled(clinic, tabId) {
+  if (CORE_TABS.includes(tabId)) return true;
+  const mod = MODULES.find((m) => m.tabs.includes(tabId));
+  return mod ? isModuleEnabled(clinic, mod.key) : true;
+}
 
 export const SECTOR_LIST = Object.values(SECTOR_PRESETS);
 export const HEALTH_SECTOR_LIST = SECTOR_LIST.filter(s => s.category !== 'hizmet_spor');
@@ -602,10 +757,10 @@ export function formatAppointmentWhatsAppText({
 
   let text = `Sayın ${clientName},\n\n`;
   text += `${clinicName} bünyesindeki randevunuz onaylanmıştır.\n\n`;
-  if (date) text += `📅 Tarih: ${date}\n`;
-  if (time) text += `⏰ Saat: ${time}\n`;
-  if (serviceName) text += `🏷️ ${serviceTitle}: ${serviceName}\n`;
-  if (staffName) text += `👤 ${staffTitle}: ${staffName}\n`;
+  if (date) text += `Tarih: ${date}\n`;
+  if (time) text += `Saat: ${time}\n`;
+  if (serviceName) text += `${serviceTitle}: ${serviceName}\n`;
+  if (staffName) text += `${staffTitle}: ${staffName}\n`;
   text += `\nRandevunuza vaktinde gelmenizi rica eder, sağlıklı günler dileriz.\n`;
   text += `— ${clinicName}`;
 
@@ -698,6 +853,8 @@ export function getClinicSectorConfig(clinic) {
   const servicePlural = customTerms.servicePlural?.trim() || preset.servicePlural;
   const businessSingular = customTerms.businessSingular?.trim() || preset.businessSingular;
   const complaintLabel = customTerms.complaintLabel?.trim() || preset.complaintLabel;
+  const sessionSingular = customTerms.sessionSingular?.trim() || preset.sessionSingular || 'Seans';
+  const sessionPlural = customTerms.sessionPlural?.trim() || preset.sessionPlural || 'Seanslar';
 
   return {
     ...preset,
@@ -712,6 +869,8 @@ export function getClinicSectorConfig(clinic) {
     servicePlural,
     businessSingular,
     complaintLabel,
+    sessionSingular,
+    sessionPlural,
     customTerms
   };
 }

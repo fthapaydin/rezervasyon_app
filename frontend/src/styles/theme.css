@@ -1,0 +1,299 @@
+/* OTOMATİK KOPYA — kaynak: rezervasyon_app/shared/theme.css. Burada düzenlemeyin. */
+/*
+ * Ortak tasarım dili — panel, rezervasyon sitesi ve süper admin aynı dosyayı kullanır.
+ * Kaynak: rezervasyon_app/shared/theme.css  →  `npm run sync:shared` ile diğer uygulamalara kopyalanır.
+ * Bu dosyayı uygulama içinde düzenlemeyin; kaynağı değiştirip senkronlayın.
+ *
+ * Yaklaşım: Tailwind 4 tema değişkenlerini eziyoruz. Böylece mevcut sınıflar
+ * (emerald-600, gray-100, rounded-2xl, font-black, shadow-2xl …) kod değişmeden
+ * daha sakin bir paletle, daha ince yazı ağırlıklarıyla ve yumuşak gölgelerle çizilir.
+ */
+
+@theme {
+  /* Yazı: Figtree (Türkçe karakter desteği var), yoksa sistem yazısı */
+  --font-sans: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Ağırlıklar: "black/extrabold" bağırmasın */
+  --font-weight-black: 700;
+  --font-weight-extrabold: 650;
+  --font-weight-bold: 620;
+
+  /* Harf aralığı: büyük harfli etiketler artık geniş açılmıyor */
+  --tracking-widest: 0.03em;
+  --tracking-wider: 0.02em;
+  --tracking-wide: 0.01em;
+
+  /* Köşeler: daha az balon, daha çok kağıt */
+  --radius-md: 0.4rem;
+  --radius-lg: 0.55rem;
+  --radius-xl: 0.7rem;
+  --radius-2xl: 0.85rem;
+  --radius-3xl: 1rem;
+
+  /* Gölgeler: kısa ve şeffaf */
+  --shadow-sm: 0 1px 2px 0 rgb(31 30 27 / 0.04);
+  --shadow: 0 1px 3px 0 rgb(31 30 27 / 0.06), 0 1px 2px -1px rgb(31 30 27 / 0.05);
+  --shadow-md: 0 2px 6px -1px rgb(31 30 27 / 0.07), 0 1px 3px -1px rgb(31 30 27 / 0.05);
+  --shadow-lg: 0 6px 16px -4px rgb(31 30 27 / 0.09), 0 2px 4px -2px rgb(31 30 27 / 0.05);
+  --shadow-xl: 0 12px 28px -8px rgb(31 30 27 / 0.12), 0 4px 8px -4px rgb(31 30 27 / 0.05);
+  --shadow-2xl: 0 18px 40px -12px rgb(31 30 27 / 0.16);
+
+  /* Ana renk (eski "emerald"): koyu çam yeşili, neon değil */
+  --color-emerald-50: #f2f7f5;
+  --color-emerald-100: #e2eee9;
+  --color-emerald-200: #c5ddd3;
+  --color-emerald-300: #9ec4b5;
+  --color-emerald-400: #6fa592;
+  --color-emerald-500: #4c8875;
+  --color-emerald-600: #386e5e;
+  --color-emerald-700: #2e594c;
+  --color-emerald-800: #26483e;
+  --color-emerald-900: #203b34;
+  --color-emerald-950: #11211d;
+
+  /* teal / green aynı aileye çekiliyor ki iki farklı yeşil yan yana durmasın */
+  --color-teal-50: #f2f7f5;
+  --color-teal-100: #e2eee9;
+  --color-teal-200: #c5ddd3;
+  --color-teal-300: #9ec4b5;
+  --color-teal-400: #6fa592;
+  --color-teal-500: #4c8875;
+  --color-teal-600: #386e5e;
+  --color-teal-700: #2e594c;
+  --color-teal-800: #26483e;
+  --color-teal-900: #203b34;
+  --color-green-50: #f3f7f1;
+  --color-green-100: #e3eedf;
+  --color-green-200: #c7dcbf;
+  --color-green-300: #a2c394;
+  --color-green-400: #7aa66a;
+  --color-green-500: #5c8a4d;
+  --color-green-600: #47703b;
+  --color-green-700: #3a5a31;
+  --color-green-800: #30492a;
+  --color-green-900: #283c24;
+
+  /* Nötrler: sıcak kağıt grisi (gray, slate, zinc, neutral aynı skala) */
+  --color-gray-50: #fafaf8;
+  --color-gray-100: #f3f2ef;
+  --color-gray-200: #e6e4df;
+  --color-gray-300: #d3d0c9;
+  --color-gray-400: #a6a299;
+  --color-gray-500: #7a766e;
+  --color-gray-600: #5c5952;
+  --color-gray-700: #45423d;
+  --color-gray-800: #2d2b28;
+  --color-gray-900: #1f1e1b;
+  --color-gray-950: #141311;
+  --color-slate-50: #fafaf8;
+  --color-slate-100: #f3f2ef;
+  --color-slate-200: #e6e4df;
+  --color-slate-300: #d3d0c9;
+  --color-slate-400: #a6a299;
+  --color-slate-500: #7a766e;
+  --color-slate-600: #5c5952;
+  --color-slate-700: #45423d;
+  --color-slate-800: #2d2b28;
+  --color-slate-900: #1f1e1b;
+  --color-slate-950: #141311;
+  --color-zinc-50: #fafaf8;
+  --color-zinc-100: #f3f2ef;
+  --color-zinc-200: #e6e4df;
+  --color-zinc-300: #d3d0c9;
+  --color-zinc-400: #a6a299;
+  --color-zinc-500: #7a766e;
+  --color-zinc-600: #5c5952;
+  --color-zinc-700: #45423d;
+  --color-zinc-800: #2d2b28;
+  --color-zinc-900: #1f1e1b;
+  --color-zinc-950: #141311;
+  --color-neutral-50: #fafaf8;
+  --color-neutral-100: #f3f2ef;
+  --color-neutral-200: #e6e4df;
+  --color-neutral-300: #d3d0c9;
+  --color-neutral-400: #a6a299;
+  --color-neutral-500: #7a766e;
+  --color-neutral-600: #5c5952;
+  --color-neutral-700: #45423d;
+  --color-neutral-800: #2d2b28;
+  --color-neutral-900: #1f1e1b;
+  --color-neutral-950: #141311;
+
+  /* Mor / çivit / pembe: doygunluğu düşük, toz tonlar */
+  --color-indigo-50: #f3f4f8;
+  --color-indigo-100: #e5e8f1;
+  --color-indigo-200: #cbd1e2;
+  --color-indigo-300: #a8b1cc;
+  --color-indigo-400: #8089ae;
+  --color-indigo-500: #636d93;
+  --color-indigo-600: #4f5879;
+  --color-indigo-700: #424a65;
+  --color-indigo-800: #373e53;
+  --color-indigo-900: #2f3446;
+  --color-violet-50: #f5f3f7;
+  --color-violet-100: #ebe6f0;
+  --color-violet-200: #d6cce0;
+  --color-violet-300: #b9a9c9;
+  --color-violet-400: #9781ad;
+  --color-violet-500: #7b6593;
+  --color-violet-600: #65527a;
+  --color-violet-700: #544465;
+  --color-violet-800: #463a53;
+  --color-violet-900: #3b3246;
+  --color-purple-50: #f5f3f7;
+  --color-purple-100: #ebe6f0;
+  --color-purple-200: #d6cce0;
+  --color-purple-300: #b9a9c9;
+  --color-purple-400: #9781ad;
+  --color-purple-500: #7b6593;
+  --color-purple-600: #65527a;
+  --color-purple-700: #544465;
+  --color-purple-800: #463a53;
+  --color-purple-900: #3b3246;
+  --color-fuchsia-50: #f8f3f5;
+  --color-fuchsia-100: #f0e5ea;
+  --color-fuchsia-500: #9a6079;
+  --color-fuchsia-600: #804d64;
+  --color-fuchsia-700: #6a4053;
+  --color-pink-50: #faf3f2;
+  --color-pink-100: #f3e4e1;
+  --color-pink-200: #e8c9c3;
+  --color-pink-300: #d9a69d;
+  --color-pink-400: #c57f73;
+  --color-pink-500: #b06457;
+  --color-pink-600: #974f44;
+  --color-pink-700: #7c4139;
+  --color-rose-50: #faf3f2;
+  --color-rose-100: #f3e4e1;
+  --color-rose-200: #e8c9c3;
+  --color-rose-300: #d9a69d;
+  --color-rose-400: #c57f73;
+  --color-rose-500: #b06457;
+  --color-rose-600: #974f44;
+  --color-rose-700: #7c4139;
+
+  /* Mavi: sakin, gece mavisine yakın */
+  --color-blue-50: #f2f6f9;
+  --color-blue-100: #e1eaf2;
+  --color-blue-200: #c4d5e5;
+  --color-blue-300: #9db8d2;
+  --color-blue-400: #7095ba;
+  --color-blue-500: #52799f;
+  --color-blue-600: #416284;
+  --color-blue-700: #37516c;
+  --color-blue-800: #2f4459;
+  --color-blue-900: #293a4b;
+  --color-sky-50: #f2f6f9;
+  --color-sky-100: #e1eaf2;
+  --color-sky-200: #c4d5e5;
+  --color-sky-500: #52799f;
+  --color-sky-600: #416284;
+  --color-sky-700: #37516c;
+  --color-cyan-50: #f2f6f9;
+  --color-cyan-100: #e1eaf2;
+  --color-cyan-500: #52799f;
+  --color-cyan-600: #416284;
+  --color-cyan-700: #37516c;
+
+  /* Uyarı ve hata: okunur kalsın, ama alarm gibi bağırmasın */
+  --color-amber-50: #fcf7ee;
+  --color-amber-100: #f7ebd3;
+  --color-amber-200: #eed5a6;
+  --color-amber-300: #e2b970;
+  --color-amber-400: #d49d44;
+  --color-amber-500: #bf842b;
+  --color-amber-600: #a06a20;
+  --color-amber-700: #80531d;
+  --color-amber-800: #66431c;
+  --color-amber-900: #54381a;
+  --color-orange-50: #fcf5f0;
+  --color-orange-100: #f7e7da;
+  --color-orange-500: #c26a3a;
+  --color-orange-600: #a3552c;
+  --color-orange-700: #834527;
+  --color-yellow-50: #fcf8ec;
+  --color-yellow-100: #f7eed0;
+  --color-yellow-500: #c29b2c;
+  --color-yellow-600: #a07e20;
+  --color-red-50: #fcf3f2;
+  --color-red-100: #f8e3e0;
+  --color-red-200: #f0c6c0;
+  --color-red-300: #e39f96;
+  --color-red-400: #d3766b;
+  --color-red-500: #c0564a;
+  --color-red-600: #a5443a;
+  --color-red-700: #873831;
+  --color-red-800: #6f302b;
+  --color-red-900: #5c2a26;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-gray-50);
+    color: var(--color-gray-800);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--color-emerald-500) 22%, transparent);
+    color: var(--color-emerald-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-emerald-500);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-gray-300);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-gray-400);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .input-field {
+    width: 100%;
+    height: 2.5rem;
+    padding-inline: 0.85rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-gray-200);
+    background-color: #fff;
+    font-size: 0.875rem;
+    color: var(--color-gray-800);
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+  .input-field::placeholder {
+    color: var(--color-gray-400);
+  }
+  .input-field:focus {
+    outline: none;
+    border-color: var(--color-emerald-500);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-emerald-500) 15%, transparent);
+  }
+}

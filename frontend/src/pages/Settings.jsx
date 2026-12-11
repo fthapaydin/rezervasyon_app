@@ -463,7 +463,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
             <div className="pt-3 mt-2 border-t border-slate-200 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-[12px] font-bold text-slate-800">
-                  ✏️ Özel Terim Özelleştirme (Boş bırakılan alanlar seçili şablonu kullanır)
+                  Özel Terim Özelleştirme (Boş bırakılan alanlar seçili şablonu kullanır)
                 </p>
                 <button
                   type="button"
@@ -764,7 +764,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
           )}
 
           <p className="text-[11px] text-amber-800/80 leading-relaxed">
-            💡 Mola saatleri takvimde kilitli mola hücresi olarak görünür, online rezervasyon sayfasında ise randevuya otomatik kapatılır.
+            Mola saatleri takvimde kilitli mola hücresi olarak görünür, online rezervasyon sayfasında ise randevuya otomatik kapatılır.
           </p>
         </div>
 
@@ -801,7 +801,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
                           : 'bg-slate-200 text-slate-600'
                       }`}
                     >
-                      {dayConf.active ? '✓ Açık' : '✕ Tatil'}
+                      {dayConf.active ? '✓ Açık' : 'Tatil'}
                     </button>
                   </div>
 
@@ -931,7 +931,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         {/* Variables Info Bar */}
         <div className="bg-emerald-50/70 border border-emerald-100 p-3.5 rounded-xl text-[12px] text-emerald-900">
           <p className="font-bold mb-1.5 flex items-center gap-1.5">
-            <span>✨ Kullanabileceğiniz Akıllı Değişkenler:</span>
+            <span>Kullanabileceğiniz Akıllı Değişkenler:</span>
           </p>
           <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
             <span className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-semibold text-emerald-700">{'{hasta_adi}'}</span>
@@ -1203,7 +1203,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
                 onClick={onOpenAnnouncements}
                 className="h-10 px-4 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[12px] font-bold flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
               >
-                <span>📢 Duyuru &amp; Güncelleme Geçmişini Aç</span>
+                <span>Duyuru &amp; Güncelleme Geçmişini Aç</span>
               </button>
             )}
 

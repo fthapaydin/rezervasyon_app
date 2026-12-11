@@ -64,7 +64,7 @@ export default function OfflineBanner() {
   if (showReconnected && !isOffline) {
     return (
       <div className="fixed top-0 inset-x-0 z-[9999] bg-emerald-600 text-white px-4 py-2 text-xs font-semibold shadow-lg flex items-center justify-center gap-2 animate-in slide-in-from-top duration-300">
-        <Wifi size={15} className="animate-bounce" />
+        <Wifi size={15} className="" />
         <span>İnternet bağlantınız yeniden kuruldu. Verileriniz güncel.</span>
       </div>
     );
@@ -72,13 +72,13 @@ export default function OfflineBanner() {
 
   // Çevrimdışı bildirimi (Amber / Kırmızı Uyarı)
   return (
-    <div className="fixed top-0 inset-x-0 z-[9999] bg-gradient-to-r from-amber-600 via-amber-700 to-red-700 text-white px-4 py-2.5 shadow-xl flex flex-wrap items-center justify-between gap-3 text-xs animate-in slide-in-from-top duration-300">
+    <div className="fixed top-0 inset-x-0 z-[9999] bg-amber-600 text-white px-4 py-2.5 shadow-xl flex flex-wrap items-center justify-between gap-3 text-xs animate-in slide-in-from-top duration-300">
       <div className="flex items-center gap-2.5">
         <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center shrink-0">
           <WifiOff size={14} className="text-white" />
         </div>
         <div>
-          <span className="font-bold uppercase tracking-wider">İnternet Bağlantısı Yok:</span>
+          <span className="font-bold tracking-wider">İnternet Bağlantısı Yok:</span>
           <span className="ml-1.5 opacity-90">
             Şu anda çevrimdışısınız. Bağlantınız geri geldiğinde randevu ve bildirimleriniz otomatik eşitlenecektir.
           </span>

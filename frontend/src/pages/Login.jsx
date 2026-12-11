@@ -159,7 +159,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
   };
 
   return (
-    <div className="landing-page-root min-h-screen bg-[#fafbfc] text-slate-900 font-[Inter] antialiased flex flex-col justify-between selection:bg-emerald-600 selection:text-white">
+    <div className="landing-page-root min-h-screen bg-[#fafbfc] text-slate-900 antialiased flex flex-col justify-between selection:bg-emerald-600 selection:text-white">
 
       {/* ─── 1. NAVBAR (CLEAN, MINIMAL ENTERPRISE HEADER) ─────────── */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
@@ -174,7 +174,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
               <span className="text-[17px] sm:text-[18px] font-bold tracking-tight block leading-tight text-slate-900">
                 {activeSector.brandName || 'Fizyotim'}
               </span>
-              <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 uppercase tracking-wider block">
+              <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 tracking-wider block">
                 {activeSector.businessSystemTitle || 'Klinik Yönetim Sistemi'}
               </span>
             </div>
@@ -239,7 +239,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
       </header>
 
       {/* ─── 2. HERO SECTION ──────────────────────────────────────── */}
-      <section className="relative pt-12 pb-16 sm:pt-20 sm:pb-24 border-b border-slate-200/70 bg-gradient-to-b from-slate-50/70 to-white">
+      <section className="relative pt-12 pb-16 sm:pt-20 sm:pb-24 border-b border-slate-200/70 bg-slate-50/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           
           <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
@@ -408,7 +408,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
                     <span className="font-mono font-bold text-slate-400 w-14 shrink-0">12:30</span>
                     <span className="font-medium">12:30 – 13:30 Öğle Molası (Dinamik Randevu Koruması Kilitli)</span>
                   </div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Otomatik Kilit</span>
+                  <span className="text-[10px] font-mono tracking-wider text-slate-400">Otomatik Kilit</span>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[12px]">
@@ -443,7 +443,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <div className="max-w-3xl mb-16">
-            <span className="text-[11px] font-bold tracking-wider text-slate-500 uppercase mb-2 block">
+            <span className="text-[11px] font-bold tracking-wider text-slate-500 mb-2 block">
               Kurumsal Fonksiyonlar
             </span>
             <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight mb-3">
@@ -578,7 +578,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             
             <div className="lg:col-span-7 space-y-5">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">
+              <span className="text-[11px] font-mono tracking-wider text-slate-400 block">
                 Online Randevu Portalı
               </span>
 
@@ -658,7 +658,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold uppercase tracking-wider mb-4">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold tracking-wider mb-4">
               <Sparkles size={12} className="text-slate-600" />
               <span>Şeffaf &amp; Net Fiyatlandırma</span>
             </div>
@@ -676,7 +676,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
             <div className="rounded-2xl bg-white border border-slate-200 p-8 sm:p-9 flex flex-col justify-between shadow-2xs hover:border-slate-300 hover:shadow-md transition-all">
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-slate-100 px-2.5 py-1 rounded-md">Aylık Esnek Plan</span>
+                  <span className="text-[11px] font-bold text-slate-500 tracking-wider bg-slate-100 px-2.5 py-1 rounded-md">Aylık Esnek Plan</span>
                   <span className="text-[11px] text-slate-400 font-medium">Taahhütsüz</span>
                 </div>
                 <h3 className="text-2xl font-black text-slate-900 mb-2">Standart Paket</h3>
@@ -692,7 +692,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
                 </div>
 
                 <div className="space-y-3.5 mb-8">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pakete Dahil Olanlar</p>
+                  <p className="text-[11px] font-bold tracking-wider text-slate-400">Pakete Dahil Olanlar</p>
                   <ul className="space-y-2.5 text-[13px] text-slate-700">
                     <li className="flex items-start gap-2.5">
                       <span className="w-4 h-4 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">✓</span>
@@ -755,7 +755,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
             <div className="rounded-2xl bg-slate-900 text-white border border-slate-800 p-8 sm:p-9 flex flex-col justify-between relative shadow-xl hover:border-slate-700 transition-all">
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-[11px] font-mono text-emerald-400 uppercase tracking-wider bg-emerald-950/80 border border-emerald-800/80 px-2.5 py-1 rounded-md font-semibold">
+                  <span className="text-[11px] font-mono text-emerald-400 tracking-wider bg-emerald-950/80 border border-emerald-800/80 px-2.5 py-1 rounded-md font-semibold">
                     En Çok Tercih Edilen
                   </span>
                   <span className="text-[11px] font-bold text-white bg-slate-800 border border-slate-700 px-2.5 py-0.5 rounded-full">
@@ -779,7 +779,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
                 </div>
 
                 <div className="space-y-3.5 mb-8 border-t border-slate-800 pt-6">
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-bold">Standart Pakete Ek Olarak</p>
+                  <p className="text-[11px] font-mono tracking-wider text-slate-400 font-bold">Standart Pakete Ek Olarak</p>
                   <ul className="space-y-3 text-[13px] text-slate-200">
                     <li className="flex items-start gap-2.5">
                       <span className="w-4 h-4 rounded-full bg-slate-800 text-emerald-400 border border-emerald-500/40 flex items-center justify-center font-bold text-[10px] shrink-0 mt-0.5">✓</span>
@@ -860,7 +860,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <div className="max-w-3xl mb-14">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold uppercase tracking-wider mb-4">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold tracking-wider mb-4">
               <MessageSquare size={12} className="text-slate-600" />
               <span>İletişim &amp; Canlı Demo</span>
             </div>
@@ -912,7 +912,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
 
               {/* Kurumsal E-posta Kartı */}
               <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-2xs">
-                <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block mb-1">Kurumsal İletişim</span>
+                <span className="text-[11px] font-mono text-slate-400 tracking-wider block mb-1">Kurumsal İletişim</span>
                 <h4 className="font-bold text-slate-900 text-[14px] mb-1">E-Posta &amp; Teklif</h4>
                 <p className="text-slate-500 text-[12px] leading-relaxed mb-3">
                   Resmi teklif, çok şubeli klinikler veya özel entegrasyon talepleriniz için:
@@ -1128,7 +1128,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
                     </button>
 
                     <p className="text-[11px] text-slate-400 text-center pt-1">
-                      🔒 Bilgileriniz 6698 sayılı KVKK kapsamında güvence altındadır. Asla spam gönderilmez.
+                      Bilgileriniz 6698 sayılı KVKK kapsamında güvence altındadır. Asla spam gönderilmez.
                     </p>
                   </form>
                 )}
@@ -1190,7 +1190,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
 
             {/* 2. Platform Modülleri */}
             <div className="space-y-3">
-              <h4 className="text-[13px] font-bold uppercase tracking-wider text-slate-200">
+              <h4 className="text-[13px] font-bold tracking-wider text-slate-200">
                 Temel Modüller
               </h4>
               <ul className="space-y-2 text-[12px] text-slate-400">
@@ -1219,7 +1219,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
 
             {/* 3. Hızlı Bağlantılar */}
             <div className="space-y-3">
-              <h4 className="text-[13px] font-bold uppercase tracking-wider text-slate-200">
+              <h4 className="text-[13px] font-bold tracking-wider text-slate-200">
                 Hızlı Erişim
               </h4>
               <ul className="space-y-2 text-[12px] text-slate-400">
@@ -1262,7 +1262,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
 
             {/* 4. İletişim & FatalSoft */}
             <div className="space-y-3">
-              <h4 className="text-[13px] font-bold uppercase tracking-wider text-slate-200">
+              <h4 className="text-[13px] font-bold tracking-wider text-slate-200">
                 Geliştirici &amp; Destek
               </h4>
               <p className="text-[12px] text-slate-400 leading-relaxed">
@@ -1329,7 +1329,7 @@ export default function Login({ onLogin, initialOpenSignup = false }) {
             </button>
 
             <div className="mb-6">
-              <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider block mb-1">Klinik Girişi</span>
+              <span className="text-[11px] font-mono text-slate-500 tracking-wider block mb-1">Klinik Girişi</span>
               <h2 className="text-xl font-bold text-slate-900">Hesabınıza Giriş Yapın</h2>
               <p className="text-[13px] text-slate-500 mt-1">
                 Klinik paneline erişmek için bilgilerinizi giriniz.

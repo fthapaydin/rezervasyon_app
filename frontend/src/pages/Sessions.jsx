@@ -995,9 +995,9 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
             title="Hizmet yerine göre filtrele"
           >
             <option value="all">Tüm Yerler</option>
-            <option value="klinik">🏥 Klinikte</option>
-            <option value="evde">🏠 Evde</option>
-            <option value="uzaktan">💻 Uzaktan</option>
+            <option value="klinik">Klinikte</option>
+            <option value="evde">Evde</option>
+            <option value="uzaktan">Uzaktan</option>
           </select>
 
           <div className="flex bg-slate-100 p-0.5 rounded-lg text-[12px] font-medium text-slate-600">
@@ -1189,8 +1189,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
           <form onSubmit={handleEditSubmit} className="space-y-4">
             {editSession && (
               <div className="bg-blue-50/60 p-3 rounded-xl border border-blue-200/50 flex items-center justify-between text-[12px]">
-                <div><span className="text-[10px] font-bold text-blue-500 uppercase tracking-wider">Mevcut</span><p className="font-bold text-blue-900 mt-0.5">{new Date(editSession.session_date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</p></div>
-                <div className="text-right"><span className="text-[10px] font-bold text-blue-500 uppercase tracking-wider">Saat</span><p className="font-bold text-blue-900 mt-0.5">{editSession.session_time?.substring(0,5)}</p></div>
+                <div><span className="text-[10px] font-bold text-blue-500 tracking-wider">Mevcut</span><p className="font-bold text-blue-900 mt-0.5">{new Date(editSession.session_date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' })}</p></div>
+                <div className="text-right"><span className="text-[10px] font-bold text-blue-500 tracking-wider">Saat</span><p className="font-bold text-blue-900 mt-0.5">{editSession.session_time?.substring(0,5)}</p></div>
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
@@ -1208,9 +1208,9 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                 <select value={formData.status || 'bekliyor'} className="input-field border-blue-200 focus:border-blue-500 font-semibold text-slate-800" onChange={e => setFormData({...formData, status: e.target.value})}>
                   <option value="bekliyor">● Bekliyor (Planlandı)</option>
                   <option value="tamamlandi">✓ Tamamlandı</option>
-                  <option value="ertelendi">⏰ Ertelendi</option>
-                  <option value="gelmedi">🚫 Gelmedi (No-Show)</option>
-                  <option value="iptal">✕ İptal Edildi</option>
+                  <option value="ertelendi">Ertelendi</option>
+                  <option value="gelmedi">Gelmedi (No-Show)</option>
+                  <option value="iptal">İptal Edildi</option>
                 </select>
               </FormField>
             </div>
@@ -1245,13 +1245,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
               <table className="w-full border-collapse min-w-[850px]">
                 <thead>
                   <tr className="bg-gray-50/80 border-b-2 border-gray-200">
-                    <th className="w-16 px-2 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest border-r-2 border-gray-200 text-center">Saat</th>
+                    <th className="w-16 px-2 py-3 text-[10px] font-black text-gray-400 tracking-widest border-r-2 border-gray-200 text-center">Saat</th>
                     {weekDays.map((day, i) => {
                       const dateStr = formatDate(day);
                       const isToday = dateStr === today;
                       return (
                         <th key={i} className={`px-2 py-2.5 text-center border-r-2 border-gray-200 last:border-r-0 ${isToday ? 'bg-emerald-50/60' : ''}`}>
-                          <span className={`text-[11px] font-bold uppercase tracking-wider ${isToday ? 'text-emerald-700' : 'text-gray-500'}`}>{SHORT_DAYS[i]}</span>
+                          <span className={`text-[11px] font-bold  tracking-wider ${isToday ? 'text-emerald-700' : 'text-gray-500'}`}>{SHORT_DAYS[i]}</span>
                           <div className="mt-0.5 flex items-center justify-center">
                             <span className={`text-[14px] font-extrabold w-7 h-7 rounded-full flex items-center justify-center ${isToday ? 'text-white bg-emerald-600 shadow-sm' : 'text-gray-800'}`}>{day.getDate()}</span>
                           </div>
@@ -1288,7 +1288,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                               key={di}
                               className="border-r-2 border-gray-200 last:border-r-0 align-middle text-center bg-gray-100/60 p-2 select-none"
                             >
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Kapalı</span>
+                              <span className="text-[10px] text-gray-400 font-bold tracking-wider">Kapalı</span>
                             </td>
                           );
                         }
@@ -1346,7 +1346,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                                       <div className="flex items-start justify-between gap-1">
                                         <button onClick={() => onPatientClick?.(s.patient_id || s.patient?.id)} className={`font-bold text-[11px] hover:underline text-left truncate flex-1 leading-tight ${isCancelled ? 'line-through text-slate-400' : ''}`}>{s.patient?.full_name}</button>
                                         {!isReq && sn && <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-black/5 shrink-0">{sn.current}/{sn.total}</span>}
-                                        {isReq && <span className="text-[8px] font-bold px-1 py-0.5 rounded bg-amber-200/70 text-amber-800 shrink-0 uppercase">Talep</span>}
+                                        {isReq && <span className="text-[8px] font-bold px-1 py-0.5 rounded bg-amber-200/70 text-amber-800 shrink-0">Talep</span>}
                                       </div>
                                       <div className="flex items-center justify-between gap-1 text-[10px] text-gray-500 font-medium">
                                         <span className="truncate">{s.treatment?.name}</span>
@@ -1391,11 +1391,11 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                                                 {isDone
                                                   ? '✓ Tamam'
                                                   : isDelayed
-                                                  ? '⏰ Ertelendi'
+                                                  ? 'Ertelendi'
                                                   : isCancelled
-                                                  ? '✕ İptal'
+                                                  ? 'İptal'
                                                   : isNoShow
-                                                  ? '🚫 Gelmedi'
+                                                  ? 'Gelmedi'
                                                   : isFuture
                                                   ? 'Bekliyor'
                                                   : 'Tamamla'}
@@ -1489,7 +1489,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[700px]">
               <thead>
-                <tr className="border-b border-gray-100 bg-gray-50/50 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
+                <tr className="border-b border-gray-100 bg-gray-50/50 text-[11px] font-semibold text-gray-400 tracking-wider">
                   <th className="text-left px-4 py-3">{sector.clientSingular}</th><th className="text-left px-4 py-3">{sector.serviceSingular}</th><th className="text-left px-4 py-3">Hizmet Yeri</th><th className="text-left px-4 py-3">{sector.staffSingular}</th><th className="text-left px-4 py-3">Tarih &amp; Saat</th><th className="text-left px-4 py-3">Durum</th><th className="text-right px-4 py-3">İşlem</th>
                 </tr>
               </thead>
@@ -1533,11 +1533,11 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                               {s.status === 'tamamlandi'
                                 ? '✓ Tamamlandı'
                                 : s.status === 'ertelendi'
-                                ? '⏰ Ertelendi'
+                                ? 'Ertelendi'
                                 : s.status === 'iptal'
-                                ? '✕ İptal Edildi'
+                                ? 'İptal Edildi'
                                 : s.status === 'gelmedi'
-                                ? '🚫 Gelmedi'
+                                ? 'Gelmedi'
                                 : isFuture
                                 ? '● Bekliyor (Gelecek)'
                                 : 'Tamamla'}
@@ -1623,7 +1623,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
           <div className="space-y-4">
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase">Kaynak Hafta</span>
+                <span className="text-[11px] font-semibold text-slate-400">Kaynak Hafta</span>
                 <span className="text-[12px] font-bold text-slate-800">{weekLabel}</span>
               </div>
               <p className="text-[12px] text-slate-600 mt-1">

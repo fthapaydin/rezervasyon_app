@@ -171,7 +171,7 @@ export default function ReceiptModal({
         <div className="p-5 sm:p-6 overflow-y-auto space-y-5">
           {/* Makbuz Kartı Önizlemesi */}
           <div className="bg-slate-50/80 rounded-xl border border-slate-200/80 p-5 relative overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-slate-900" />
+            <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-500" />
             
             {/* Klinik & Durum Bilgisi */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-200/70">
@@ -189,7 +189,7 @@ export default function ReceiptModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 text-[13px]">
               {/* Sol: Hasta */}
               <div className="space-y-1.5 bg-white p-3.5 rounded-lg border border-slate-100 shadow-2xs">
-                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px] uppercase tracking-wider">
+                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px] tracking-wider">
                   <User size={12} />
                   <span>Hasta / Danışan</span>
                 </div>
@@ -208,7 +208,7 @@ export default function ReceiptModal({
 
               {/* Sağ: Seans & Doktor */}
               <div className="space-y-1.5 bg-white p-3.5 rounded-lg border border-slate-100 shadow-2xs">
-                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px] uppercase tracking-wider">
+                <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px] tracking-wider">
                   <Stethoscope size={12} />
                   <span>Seans & Doktor</span>
                 </div>
@@ -233,9 +233,9 @@ export default function ReceiptModal({
             </div>
 
             {/* Tutar Vurgusu */}
-            <div className="mt-1 bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-teal-500/10 border border-emerald-200/80 rounded-xl p-4 flex items-center justify-between">
+            <div className="mt-1 bg-emerald-500/10 border border-emerald-200/80 rounded-xl p-4 flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider">Tahsil Edilen Toplam Tutar</p>
+                <p className="text-[11px] font-semibold text-emerald-800 tracking-wider">Tahsil Edilen Toplam Tutar</p>
                 <p className="text-[12px] text-slate-500">Tüm vergiler ve hizmet bedeli dahil</p>
               </div>
               <div className="text-right">
@@ -275,7 +275,7 @@ export default function ReceiptModal({
 
           {/* Aksiyon Butonları (Grid) */}
           <div className="space-y-2.5">
-            <p className="text-[12px] font-bold text-slate-700 uppercase tracking-wider">Makbuzu Gönder veya İndir</p>
+            <p className="text-[12px] font-bold text-slate-700 tracking-wider">Makbuzu Gönder veya İndir</p>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* WhatsApp Butonu */}

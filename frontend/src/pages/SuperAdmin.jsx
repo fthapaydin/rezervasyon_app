@@ -372,15 +372,15 @@ export default function SuperAdmin() {
   // ─── 1. GİRİŞ EKRANI (AUTH YOKSA) ───────────────────────────────────
   if (!token) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white font-[Inter] flex items-center justify-center p-4 selection:bg-emerald-500 selection:text-slate-950">
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4 selection:bg-emerald-500 selection:text-slate-950">
         <div className="w-full max-w-md bg-slate-900/90 backdrop-blur-xl border border-slate-800 p-8 rounded-2xl shadow-2xl">
           
           <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-500/20 mb-4">
+            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-500/20 mb-4">
               <ShieldCheck size={32} />
             </div>
             <h1 className="text-2xl font-black tracking-tight text-white">fizyotim.com</h1>
-            <p className="text-xs uppercase tracking-widest text-emerald-400 font-bold mt-1">Platform Superadmin Portalı</p>
+            <p className="text-xs tracking-widest text-emerald-400 font-bold mt-1">Platform Superadmin Portalı</p>
             <p className="text-xs text-slate-400 mt-2">Bu alana yalnızca platform yöneticisi erişebilir.</p>
           </div>
 
@@ -453,20 +453,20 @@ export default function SuperAdmin() {
 
   // ─── 2. SUPERADMIN DASHBOARD (ANA PANEL) ──────────────────────────────
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-[Inter] antialiased">
+    <div className="min-h-screen bg-slate-950 text-slate-100 antialiased">
       
       {/* ÜST HEADER */}
       <header className="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-slate-950 font-black shadow-md">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-slate-950 font-black shadow-md">
                 FT
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-extrabold text-white text-base tracking-tight">fizyotim.com</span>
-                  <span className="text-[10px] uppercase tracking-wider font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] tracking-wider font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">
                     Superadmin
                   </span>
                 </div>
@@ -693,7 +693,7 @@ export default function SuperAdmin() {
                       <div className="mt-2.5 flex items-center gap-2">
                         <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
                           <div 
-                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                            className="h-full rounded-full bg-emerald-500 transition-all duration-500"
                             style={{ width: `${percent}%` }}
                           />
                         </div>
@@ -709,7 +709,7 @@ export default function SuperAdmin() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               
               {/* Canlıya Alma & Domain Durumu */}
-              <div className="lg:col-span-2 p-6 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 border border-slate-800">
+              <div className="lg:col-span-2 p-6 rounded-2xl bg-slate-900 border border-slate-800">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
                     <ShieldCheck size={20} className="text-emerald-400" />
@@ -1177,7 +1177,7 @@ export default function SuperAdmin() {
 
             {/* Yeni Duyuru Formu */}
             <form onSubmit={handleCreateAnnouncement} className="p-6 rounded-2xl bg-slate-900 border border-slate-800 space-y-4">
-              <h3 className="font-bold text-xs text-emerald-400 uppercase tracking-wider">Yeni Duyuru Yayınla</h3>
+              <h3 className="font-bold text-xs text-emerald-400 tracking-wider">Yeni Duyuru Yayınla</h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">Duyuru Başlığı</label>
@@ -1236,7 +1236,7 @@ export default function SuperAdmin() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sm text-white">{cleanText(ann.title)}</span>
-                      <span className="px-2 py-0.5 rounded text-[10px] uppercase font-bold bg-slate-800 text-slate-300">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">
                         {ann.type}
                       </span>
                     </div>

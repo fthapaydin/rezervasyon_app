@@ -1,389 +1,332 @@
 import { useState, useRef, useEffect } from 'react';
-import { 
-  RefreshCw, Link2, Check, QrCode, Megaphone, Bell, Volume2, 
-  ArrowRight, ExternalLink, KeyRound, User, LogOut, ChevronDown, Lock, X, ShieldCheck, Stethoscope, UserCheck, Eye, EyeOff,
-  Moon, Sun
+import axios from 'axios';
+import {
+  RefreshCw, Link2, QrCode, Megaphone, Bell, Volume2, ExternalLink, KeyRound,
+  LogOut, ChevronDown, X, Eye, EyeOff, Moon, Sun, Globe
 } from 'lucide-react';
 import { MobileMenuButton } from './Sidebar';
 import QRCodeModal from '../QRCodeModal';
 import { useToast } from '../ui/Toast';
 import { playNotificationSound } from '../../lib/notificationSound';
-import { supabase } from '../../lib/supabase';
-import { syncStaffMetaToClinic } from '../../lib/rbacUtils';
+import { API_URL } from '../../lib/api';
+import { getClinicSectorConfig } from '../../lib/sectorUtils';
 
-export default function Header({ 
-  title, 
-  subtitle, 
-  clinic, 
+const BOOKING_BASE = import.meta.env.VITE_BOOKING_URL || 'https://randevu.fizyotim.com';
+
+function useClickOutside(ref, open, close) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) close();
+    };
+    const onKey = (e) => e.key === 'Escape' && close();
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [ref, open, close]);
+}
+
+function IconButton({ label, onClick, children, disabled, isDark }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+      className={`h-9 w-9 rounded-lg flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
+        isDark ? 'text-gray-300 hover:bg-gray-800' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function MenuItem({ icon: Icon, children, onClick, href, tone = 'default' }) {
+  const cls = `w-full text-left px-3 py-2 rounded-lg text-[13px] flex items-center gap-2.5 transition-colors cursor-pointer ${
+    tone === 'danger' ? 'text-red-600 hover:bg-red-50' : 'text-gray-700 hover:bg-gray-100'
+  }`;
+  const inner = (
+    <>
+      <Icon size={15} className={tone === 'danger' ? 'text-red-500' : 'text-gray-400'} />
+      <span>{children}</span>
+    </>
+  );
+  return href ? (
+    <a href={href} target="_blank" rel="noreferrer" className={cls} onClick={onClick}>{inner}</a>
+  ) : (
+    <button type="button" className={cls} onClick={onClick}>{inner}</button>
+  );
+}
+
+export default function Header({
+  title,
+  subtitle,
+  clinic,
   activeUser,
-  onRefresh, 
-  onMenuClick, 
-  onLogout, 
-  onOpenAnnouncements, 
-  pendingCount = 0, 
+  onRefresh,
+  onMenuClick,
+  onLogout,
+  onOpenAnnouncements,
+  pendingCount = 0,
   onNavigateToRequests,
   isDark = false,
   onToggleDark
 }) {
   const { toast } = useToast();
-  const [copied, setCopied] = useState(false);
+  const sector = getClinicSectorConfig(clinic);
   const [showQRModal, setShowQRModal] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const [openMenu, setOpenMenu] = useState(null); // 'booking' | 'user' | null
   const [showPasswordModal, setShowPasswordModal] = useState(false);
 
-  // Şifre Değiştir Formu State
-  const [passData, setPassData] = useState({ newPassword: '', confirmPassword: '' });
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [passSubmitting, setPassSubmitting] = useState(false);
+  const bookingRef = useRef(null);
+  const userRef = useRef(null);
+  const closeMenu = () => setOpenMenu(null);
+  useClickOutside(bookingRef, openMenu === 'booking', closeMenu);
+  useClickOutside(userRef, openMenu === 'user', closeMenu);
 
-  const dropdownRef = useRef(null);
+  const bookingUrl = clinic?.slug ? `${BOOKING_BASE}/?clinic=${clinic.slug}` : BOOKING_BASE;
 
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setShowUserDropdown(false);
-      }
-    };
-    if (showUserDropdown) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => document.removeEventListener('mousedown', handleClickOutside);
+  const handleCopyLink = async () => {
+    closeMenu();
+    try {
+      await navigator.clipboard.writeText(bookingUrl);
+      toast.success('Randevu sayfanızın bağlantısı kopyalandı.', 'Kopyalandı');
+    } catch {
+      toast.info(bookingUrl, 'Bağlantı');
     }
-  }, [showUserDropdown]);
-
-  const bookingUrl = clinic?.slug 
-    ? `https://randevu.fizyotim.com/?clinic=${clinic.slug}` 
-    : 'https://randevu.fizyotim.com';
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(bookingUrl);
-    setCopied(true);
-    toast.success('Randevu linki panoya kopyalandı.', 'Link Kopyalandı');
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const handleRefreshClick = async () => {
     setIsRefreshing(true);
-    if (onRefresh) await onRefresh();
-    toast.info('Veriler güncellendi.', 'Yenilendi');
-    setTimeout(() => setIsRefreshing(false), 500);
+    try {
+      if (onRefresh) await onRefresh();
+    } finally {
+      setTimeout(() => setIsRefreshing(false), 400);
+    }
   };
 
   const handleTestSound = () => {
+    closeMenu();
     playNotificationSound();
-    toast.info('Klinik randevu bildirim sesi çalındı.', 'Ses Testi');
-  };
-
-  const handlePasswordSubmit = async (e) => {
-    e.preventDefault();
-    if (passData.newPassword.length < 4) {
-      toast.warning('Şifre en az 4 karakterden oluşmalıdır.', 'Geçersiz Şifre');
-      return;
-    }
-    if (passData.newPassword !== passData.confirmPassword) {
-      toast.warning('Girdiğiniz şifreler birbiriyle uyuşmuyor.', 'Şifre Uyuşmazlığı');
-      return;
-    }
-
-    setPassSubmitting(true);
-    try {
-      if (activeUser?.is_owner || activeUser?.role === 'admin' && !activeUser?.staff_id) {
-        // Klinik sahibi şifresini günceller
-        const { error } = await supabase
-          .from('clinics')
-          .update({ password: passData.newPassword })
-          .eq('id', clinic.id);
-        if (error) throw error;
-        toast.success('Klinik yönetici şifreniz başarıyla değiştirildi.', 'Şifre Güncellendi');
-      } else if (activeUser?.staff_id) {
-        // Personel kendi şifresini günceller
-        let { error } = await supabase
-          .from('staff')
-          .update({ password: passData.newPassword })
-          .eq('id', activeUser.staff_id);
-
-        // Fallback sync
-        await syncStaffMetaToClinic(clinic, activeUser.staff_id, {
-          password: passData.newPassword
-        });
-
-        toast.success('Giriş şifreniz başarıyla değiştirildi.', 'Şifre Güncellendi');
-      }
-
-      setShowPasswordModal(false);
-      setPassData({ newPassword: '', confirmPassword: '' });
-    } catch (err) {
-      toast.error(err.message || 'Şifre güncellenirken hata oluştu.', 'Hata');
-    } finally {
-      setPassSubmitting(false);
-    }
+    toast.info('Yeni randevu geldiğinde bu ses çalar.', 'Bildirim sesi');
   };
 
   const userDisplayName = activeUser?.full_name || clinic?.owner_name || clinic?.name || 'Kullanıcı';
   const userRole = activeUser?.role || 'admin';
-  const roleLabel = userRole === 'therapist' ? 'Fizyoterapist' : userRole === 'secretary' ? 'Sekreterlik' : 'Yönetici';
-  const RoleIcon = userRole === 'therapist' ? Stethoscope : userRole === 'secretary' ? UserCheck : ShieldCheck;
+  const roleLabel = userRole === 'therapist' ? sector.staffSingular : userRole === 'secretary' ? 'Sekreter' : 'Yönetici';
+  const avatarColor = activeUser?.color || (userRole === 'admin' ? 'var(--color-gray-700)' : 'var(--color-emerald-600)');
+
+  const menuPanel = `absolute right-0 mt-2 rounded-xl border p-1.5 z-50 shadow-lg ${isDark ? 'bg-gray-900 border-gray-700' : 'bg-white border-gray-200'}`;
 
   return (
     <>
-      <header className={`h-16 border-b px-4 md:px-8 flex items-center justify-between shrink-0 select-none transition-colors ${isDark ? 'bg-gray-900 border-gray-700/80' : 'bg-white border-gray-200/80'}`}>
-        <div className="flex items-center">
+      <header className={`h-16 border-b px-4 md:px-8 flex items-center justify-between gap-4 shrink-0 select-none ${isDark ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'}`}>
+        <div className="flex items-center min-w-0">
           <MobileMenuButton onClick={onMenuClick} />
-          <div>
-            <h1 className={`text-[15px] md:text-[16px] font-black tracking-tight leading-tight ${isDark ? 'text-gray-100' : 'text-gray-900'}`}>{title}</h1>
-            {subtitle && <p className={`text-[11px] mt-0.5 hidden sm:block ${isDark ? 'text-gray-400' : 'text-gray-400'}`}>{subtitle}</p>}
+          <div className="min-w-0">
+            <h1 className={`text-[16px] font-semibold leading-tight truncate ${isDark ? 'text-gray-100' : 'text-gray-900'}`}>{title}</h1>
+            {subtitle && <p className="text-[12px] mt-0.5 text-gray-500 hidden sm:block truncate">{subtitle}</p>}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Pending Requests Badge */}
+        <div className="flex items-center gap-1.5">
           {pendingCount > 0 && (
             <button
+              type="button"
               onClick={onNavigateToRequests}
-              className="h-9 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs animate-pulse"
-              title={`${pendingCount} adet onay bekleyen randevu talebi var.`}
+              className="h-9 px-3 mr-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[13px] font-medium flex items-center gap-2 cursor-pointer transition-colors"
+              title="Onay bekleyen randevu talepleri"
             >
-              <Bell size={13} />
-              <span>{pendingCount} Yeni Randevu</span>
-            </button>
-          )}
-
-          {/* Sound Test Button */}
-          <button
-            onClick={handleTestSound}
-            className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[12px] font-medium transition-colors cursor-pointer hidden xl:inline-flex items-center"
-            title="Randevu bildirim sesini test et"
-          >
-            Zil Testi
-          </button>
-
-          {/* Announcements Button */}
-          {onOpenAnnouncements && (
-            <button
-              onClick={onOpenAnnouncements}
-              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[12px] font-medium transition-colors cursor-pointer hidden sm:inline-flex items-center"
-              title="Sistem Duyuruları & Güncelleme Geçmişi"
-            >
-              Duyurular
+              <Bell size={14} />
+              <span>{pendingCount} talep bekliyor</span>
             </button>
           )}
 
           {clinic && (
-            <>
-              {/* QR Stand Button */}
+            <div className="relative hidden sm:block" ref={bookingRef}>
               <button
-                onClick={() => setShowQRModal(true)}
-                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[12px] font-medium transition-colors cursor-pointer hidden sm:inline-flex items-center"
-                title="Danışma QR Standı"
+                type="button"
+                onClick={() => setOpenMenu(openMenu === 'booking' ? null : 'booking')}
+                aria-expanded={openMenu === 'booking'}
+                className={`h-9 px-3 rounded-lg border text-[13px] flex items-center gap-2 cursor-pointer transition-colors ${
+                  isDark ? 'border-gray-700 text-gray-200 hover:bg-gray-800' : 'border-gray-200 text-gray-700 hover:bg-gray-50'
+                }`}
               >
-                QR Standı
+                <Globe size={14} className="text-gray-400" />
+                <span className="hidden md:inline">Randevu sayfası</span>
+                <ChevronDown size={14} className="text-gray-400" />
               </button>
-
-              {/* Booking Link Copy Button */}
-              <button
-                onClick={handleCopyLink}
-                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 text-[12px] font-medium transition-colors cursor-pointer hidden sm:inline-flex items-center"
-                title="Online randevu linkini kopyalar"
-              >
-                {copied ? 'Kopyalandı' : 'Randevu Linki'}
-              </button>
-
-              {/* Direct Open in New Tab Button */}
-              <a
-                href={bookingUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-[12px] font-medium transition-colors cursor-pointer hidden sm:inline-flex items-center gap-1.5"
-                title="Online randevu takvimini yeni sekmede aç"
-              >
-                <ExternalLink size={12} className="text-slate-500" />
-                <span className="hidden md:inline">Sayfaya Git</span>
-              </a>
-            </>
+              {openMenu === 'booking' && (
+                <div className={`${menuPanel} w-60`}>
+                  <MenuItem icon={ExternalLink} href={bookingUrl} onClick={closeMenu}>Sayfayı aç</MenuItem>
+                  <MenuItem icon={Link2} onClick={handleCopyLink}>Bağlantıyı kopyala</MenuItem>
+                  <MenuItem icon={QrCode} onClick={() => { closeMenu(); setShowQRModal(true); }}>Karekod (QR) çıktısı</MenuItem>
+                </div>
+              )}
+            </div>
           )}
 
-          {/* Dark Mode Toggle */}
+          {onOpenAnnouncements && (
+            <IconButton label="Duyurular" onClick={onOpenAnnouncements} isDark={isDark}>
+              <Megaphone size={16} />
+            </IconButton>
+          )}
+
           {onToggleDark && (
-            <button
-              onClick={onToggleDark}
-              className={`h-9 px-2.5 rounded-xl border flex items-center gap-1.5 transition-all cursor-pointer select-none ${
-                isDark 
-                  ? 'bg-amber-400/10 border-amber-400/30 text-amber-300 hover:bg-amber-400/20' 
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 shadow-2xs'
-              }`}
-              title={isDark ? 'Aydınlık Moda Geç' : 'Karanlık Moda Geç'}
-            >
-              {isDark ? <Sun size={14} className="text-amber-400" /> : <Moon size={14} className="text-slate-600" />}
-              <span className="text-[11px] font-bold hidden xl:inline">{isDark ? 'Aydınlık' : 'Karanlık'}</span>
-            </button>
+            <IconButton label={isDark ? 'Açık tema' : 'Koyu tema'} onClick={onToggleDark} isDark={isDark}>
+              {isDark ? <Sun size={16} /> : <Moon size={16} />}
+            </IconButton>
           )}
 
-          {/* Refresh Button */}
-          <button
-            onClick={handleRefreshClick}
-            disabled={isRefreshing}
-            className="h-9 w-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
-            title="Verileri Yenile"
-          >
-            <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} />
-          </button>
+          <IconButton label="Verileri yenile" onClick={handleRefreshClick} disabled={isRefreshing} isDark={isDark}>
+            <RefreshCw size={15} className={isRefreshing ? 'animate-spin' : ''} />
+          </IconButton>
 
-          {/* Active User Badge & Dropdown */}
-          <div className="relative ml-1" ref={dropdownRef}>
+          <div className="relative ml-1" ref={userRef}>
             <button
-              onClick={() => setShowUserDropdown(prev => !prev)}
-              className="h-9 px-2.5 rounded-xl border border-gray-200/90 bg-white hover:bg-gray-50 flex items-center gap-2 transition-all cursor-pointer shadow-2xs group"
-              title={`${userDisplayName} (${roleLabel})`}
+              type="button"
+              onClick={() => setOpenMenu(openMenu === 'user' ? null : 'user')}
+              aria-expanded={openMenu === 'user'}
+              className={`h-9 pl-1 pr-2 rounded-lg flex items-center gap-2 cursor-pointer transition-colors ${isDark ? 'hover:bg-gray-800' : 'hover:bg-gray-100'}`}
+              title={`${userDisplayName} · ${roleLabel}`}
             >
-              <div 
-                className="w-6 h-6 rounded-lg flex items-center justify-center text-white text-[11px] font-black shadow-2xs shrink-0"
-                style={{ backgroundColor: activeUser?.color || (userRole === 'admin' ? '#1e293b' : '#059669') }}
+              <span
+                className="w-7 h-7 rounded-full flex items-center justify-center text-white text-[12px] font-semibold shrink-0"
+                style={{ backgroundColor: avatarColor }}
               >
-                {userDisplayName.charAt(0)}
-              </div>
-              <div className="text-left hidden lg:block max-w-[130px]">
-                <div className="text-[12px] font-bold text-gray-800 truncate leading-tight">{userDisplayName}</div>
-                <div className="text-[10px] text-gray-400 font-medium flex items-center gap-1">
-                  <RoleIcon size={10} className="text-emerald-600" />
-                  <span className="truncate">{roleLabel}</span>
-                </div>
-              </div>
-              <ChevronDown size={13} className="text-gray-400 group-hover:text-gray-600 transition-colors" />
+                {userDisplayName.charAt(0).toLocaleUpperCase('tr-TR')}
+              </span>
+              <span className="text-left hidden lg:block max-w-[140px]">
+                <span className={`block text-[13px] font-medium truncate leading-tight ${isDark ? 'text-gray-100' : 'text-gray-800'}`}>{userDisplayName}</span>
+                <span className="block text-[11px] text-gray-500 truncate">{roleLabel}</span>
+              </span>
+              <ChevronDown size={14} className="text-gray-400" />
             </button>
 
-            {/* Dropdown Menu */}
-            {showUserDropdown && (
-              <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-3.5 py-2.5 border-b border-gray-100 bg-gray-50/50 rounded-t-2xl">
-                  <p className="text-[12px] font-bold text-gray-900 truncate">{userDisplayName}</p>
-                  <p className="text-[11px] text-gray-400 truncate mt-0.5">{activeUser?.email || clinic?.email}</p>
-                  <span className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <RoleIcon size={11} /> {roleLabel}
-                  </span>
+            {openMenu === 'user' && (
+              <div className={`${menuPanel} w-60`}>
+                <div className="px-3 py-2 mb-1 border-b border-gray-100">
+                  <p className="text-[13px] font-medium text-gray-900 truncate">{userDisplayName}</p>
+                  <p className="text-[12px] text-gray-500 truncate">{activeUser?.email || clinic?.email}</p>
                 </div>
-
-                <div className="p-1 space-y-0.5">
-                  <button
-                    onClick={() => {
-                      setShowUserDropdown(false);
-                      setShowPasswordModal(true);
-                    }}
-                    className="w-full text-left px-3 py-2 rounded-xl text-[12px] font-medium text-gray-700 hover:bg-gray-50 flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <KeyRound size={14} className="text-emerald-600" />
-                    <span>Şifre Değiştir</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setShowUserDropdown(false);
-                      if (onLogout) onLogout();
-                    }}
-                    className="w-full text-left px-3 py-2 rounded-xl text-[12px] font-medium text-rose-600 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <LogOut size={14} className="text-rose-500" />
-                    <span>Güvenli Çıkış Yap</span>
-                  </button>
-                </div>
+                <MenuItem icon={KeyRound} onClick={() => { closeMenu(); setShowPasswordModal(true); }}>Şifremi değiştir</MenuItem>
+                <MenuItem icon={Volume2} onClick={handleTestSound}>Bildirim sesini dene</MenuItem>
+                <div className="my-1 border-t border-gray-100" />
+                <MenuItem icon={LogOut} tone="danger" onClick={() => { closeMenu(); onLogout?.(); }}>Çıkış yap</MenuItem>
               </div>
             )}
           </div>
         </div>
       </header>
 
-      {/* QR Code Stand Modal */}
-      {showQRModal && (
-        <QRCodeModal clinic={clinic} onClose={() => setShowQRModal(false)} />
-      )}
+      {showQRModal && <QRCodeModal clinic={clinic} onClose={() => setShowQRModal(false)} />}
 
-      {/* Şifre Değiştir Modal */}
       {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowPasswordModal(false)} />
-          <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
-              <div className="flex items-center gap-2">
-                <KeyRound size={18} className="text-emerald-600" />
-                <h3 className="text-[15px] font-bold text-gray-900">Giriş Şifresini Değiştir</h3>
-              </div>
-              <button
-                onClick={() => setShowPasswordModal(false)}
-                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 cursor-pointer"
-              >
-                <X size={15} />
-              </button>
-            </div>
-
-            <form onSubmit={handlePasswordSubmit} className="space-y-3.5">
-              <p className="text-[12px] text-gray-500 leading-relaxed">
-                <strong>{userDisplayName}</strong> hesabınız için yeni bir giriş şifresi belirleyin.
-              </p>
-
-              <div>
-                <label className="block text-[12px] font-semibold text-gray-600 mb-1">Yeni Şifre</label>
-                <div className="relative">
-                  <input
-                    type={showNewPassword ? 'text' : 'password'}
-                    required
-                    placeholder="En az 4 karakter"
-                    value={passData.newPassword}
-                    onChange={e => setPassData({ ...passData, newPassword: e.target.value })}
-                    className="input-field pr-9"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1"
-                    title={showNewPassword ? "Şifreyi Gizle" : "Şifreyi Göster"}
-                  >
-                    {showNewPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-semibold text-gray-600 mb-1">Yeni Şifre (Tekrar)</label>
-                <div className="relative">
-                  <input
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    required
-                    placeholder="Şifreyi tekrar yazın"
-                    value={passData.confirmPassword}
-                    onChange={e => setPassData({ ...passData, confirmPassword: e.target.value })}
-                    className="input-field pr-9"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1"
-                    title={showConfirmPassword ? "Şifreyi Gizle" : "Şifreyi Göster"}
-                  >
-                    {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => setShowPasswordModal(false)}
-                  className="h-10 px-4 rounded-xl text-[13px] font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors cursor-pointer"
-                >
-                  Vazgeç
-                </button>
-                <button
-                  type="submit"
-                  disabled={passSubmitting}
-                  className="h-10 px-5 rounded-xl text-[13px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-all disabled:opacity-50 shadow-sm cursor-pointer"
-                >
-                  {passSubmitting ? 'Kaydediliyor...' : 'Şifreyi Güncelle'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <PasswordModal
+          isDemo={Boolean(clinic?.is_demo_sandbox)}
+          userName={userDisplayName}
+          onClose={() => setShowPasswordModal(false)}
+          toast={toast}
+        />
       )}
     </>
+  );
+}
+
+function PasswordField({ label, value, onChange, autoComplete, placeholder }) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <label className="block">
+      <span className="block text-[13px] font-medium text-gray-700 mb-1.5">{label}</span>
+      <span className="relative block">
+        <input
+          type={visible ? 'text' : 'password'}
+          required
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          className="input-field pr-10"
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-gray-600 cursor-pointer"
+          aria-label={visible ? 'Şifreyi gizle' : 'Şifreyi göster'}
+        >
+          {visible ? <EyeOff size={15} /> : <Eye size={15} />}
+        </button>
+      </span>
+    </label>
+  );
+}
+
+// Şifre backend'de, mevcut şifre doğrulanarak bcrypt ile güncellenir (Faz 1).
+function PasswordModal({ isDemo, userName, onClose, toast }) {
+  const [form, setForm] = useState({ current: '', next: '', confirm: '' });
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (isDemo) {
+      toast.info('Demo hesabında şifre değiştirilemez.', 'Demo');
+      return;
+    }
+    if (form.next.length < 8) {
+      toast.warning('Yeni şifre en az 8 karakter olmalı.', 'Şifre kısa');
+      return;
+    }
+    if (form.next !== form.confirm) {
+      toast.warning('Yeni şifre ile tekrarı aynı değil.', 'Şifreler uyuşmuyor');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await axios.put(`${API_URL}/auth/password`, { current_password: form.current, new_password: form.next });
+      toast.success('Şifreniz güncellendi.', 'Tamam');
+      onClose();
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Şifre güncellenemedi.', 'Hata');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+      <div className="absolute inset-0 bg-gray-900/40" onClick={onClose} />
+      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+        <div className="flex items-start justify-between mb-5">
+          <div>
+            <h3 className="text-[16px] font-semibold text-gray-900">Şifremi değiştir</h3>
+            <p className="text-[13px] text-gray-500 mt-0.5">{userName}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Kapat" className="p-1.5 -mr-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 cursor-pointer">
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={submit} className="space-y-4">
+          <PasswordField label="Mevcut şifre" value={form.current} onChange={(v) => setForm({ ...form, current: v })} autoComplete="current-password" />
+          <PasswordField label="Yeni şifre" value={form.next} onChange={(v) => setForm({ ...form, next: v })} autoComplete="new-password" placeholder="En az 8 karakter" />
+          <PasswordField label="Yeni şifre (tekrar)" value={form.confirm} onChange={(v) => setForm({ ...form, confirm: v })} autoComplete="new-password" />
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="h-10 px-4 rounded-lg text-[13px] font-medium text-gray-600 hover:bg-gray-100 cursor-pointer">
+              Vazgeç
+            </button>
+            <button type="submit" disabled={submitting} className="h-10 px-5 rounded-lg text-[13px] font-medium text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 cursor-pointer">
+              {submitting ? 'Kaydediliyor…' : 'Şifreyi güncelle'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }

@@ -89,7 +89,7 @@ export default function AnnouncementsModal({ isOpen, onClose, onPreferenceChange
   });
 
   return (
-    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs font-[Inter] animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-200">
       <div 
         className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[85vh] transform transition-all animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}

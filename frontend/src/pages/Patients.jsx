@@ -223,10 +223,10 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
           <table className="w-full min-w-[650px]">
             <thead>
               <tr className="border-b border-gray-100 bg-slate-50/60">
-                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">{sector.clientSingular}</th>
-                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">İletişim &amp; WhatsApp</th>
-                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">{sector.complaintLabel}</th>
-                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Seans İlerlemesi</th>
+                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">{sector.clientSingular}</th>
+                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">İletişim &amp; WhatsApp</th>
+                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">{sector.complaintLabel}</th>
+                <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Seans İlerlemesi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -854,7 +854,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
         {/* Quick stats with Debt Status */}
         <div className="border-t border-gray-100 grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
           <div className="px-5 py-4 text-center relative group">
-            <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider mb-1">Planlanan Seans</p>
+            <p className="text-[11px] text-gray-400 font-semibold tracking-wider mb-1">Planlanan Seans</p>
             <p className="text-xl font-black text-gray-900">{totalPlanned} Seans</p>
             <button
               type="button"
@@ -1258,7 +1258,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
         <div className="overflow-x-auto">
           <table className="w-full min-w-[650px]">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold text-slate-400 tracking-wider">
                 <th className="text-left px-5 py-3">#</th>
                 <th className="text-left px-5 py-3">Tarih &amp; Gün</th>
                 <th className="text-left px-5 py-3">Saat</th>
@@ -1309,15 +1309,15 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                         </span>
                       ) : s.status === 'ertelendi' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                          ⏰ Ertelendi
+                          Ertelendi
                         </span>
                       ) : s.status === 'iptal' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                          ✕ İptal Edildi
+                          İptal Edildi
                         </span>
                       ) : s.status === 'gelmedi' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
-                          🚫 Gelmedi
+                          Gelmedi
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
@@ -1379,7 +1379,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             <form onSubmit={handleCopySubmit} className="space-y-4 text-[13px]">
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[12px] space-y-1">
                 <div className="flex items-center justify-between font-semibold text-slate-800">
-                  <span className="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Kopyalanacak Kaynak Seans</span>
+                  <span className="text-[11px] tracking-wider text-slate-400 font-bold">Kopyalanacak Kaynak Seans</span>
                   <span className="text-slate-600 font-medium">{copyModalSession.treatment?.name}</span>
                 </div>
                 <p className="text-slate-700">
@@ -1532,14 +1532,14 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                 onClick={() => setRenewModalOpen(false)} 
                 className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center cursor-pointer text-xs font-semibold"
               >
-                ✕
+                
               </button>
             </div>
 
             {/* Sektöre Özel Önerilen Hazır Paketler */}
             {sector.suggestedPackages && sector.suggestedPackages.length > 0 && (
               <div className="mb-5 space-y-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                <span className="text-[11px] font-bold text-slate-400 tracking-wider block">
                   {sector.badge} — Önerilen Paketler
                 </span>
                 <div className="grid grid-cols-1 gap-2">
@@ -1569,15 +1569,15 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
             <div className="grid grid-cols-3 gap-2 p-3 bg-slate-50 border border-slate-200/80 rounded-xl mb-5 text-center">
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Mevcut Toplam</span>
+                <span className="text-[10px] font-bold text-slate-400 block">Mevcut Toplam</span>
                 <span className="text-base font-black text-slate-800 font-mono block mt-0.5">{totalPlanned} Seans</span>
               </div>
               <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Tamamlanan</span>
+                <span className="text-[10px] font-bold text-slate-400 block">Tamamlanan</span>
                 <span className="text-base font-black text-slate-800 font-mono block mt-0.5">{completedCount} Seans</span>
               </div>
               <div className="rounded-lg bg-white border border-slate-200/90 py-1">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Şu Anki Kalan</span>
+                <span className="text-[10px] font-bold text-slate-400 block">Şu Anki Kalan</span>
                 <span className={`text-base font-black font-mono block mt-0.5 ${remaining === 0 ? 'text-rose-600 font-bold' : 'text-slate-900'}`}>
                   {remaining} Seans
                 </span>
@@ -1635,7 +1635,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-900 text-white border border-slate-800 shadow-2xs space-y-1.5">
-                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">Güncelleme Sonrası Durum</span>
+                <span className="text-[10px] font-bold text-slate-400 tracking-wider block">Güncelleme Sonrası Durum</span>
                 <div className="flex items-center justify-between text-[13px]">
                   <span className="text-slate-300">Yeni Toplam Seans:</span>
                   <span className="font-bold font-mono text-white text-base">
@@ -1677,7 +1677,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 function Stat({ label, value, highlight, danger, subtitle }) {
   return (
     <div className="px-5 py-4 text-center">
-      <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wider mb-1">{label}</p>
+      <p className="text-[11px] text-gray-400 font-semibold tracking-wider mb-1">{label}</p>
       <p className={`text-xl font-black ${danger ? 'text-red-500' : highlight ? 'text-emerald-600' : 'text-gray-900'}`}>{value}</p>
       {subtitle && <p className="text-[11px] text-gray-400 font-medium mt-0.5">{subtitle}</p>}
     </div>

@@ -309,7 +309,7 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
               </div>
 
               <p className="text-[11px] text-gray-400">
-                💡 Onaylandığında {sector.clientSingular.toLowerCase()}a otomatik bildirim iletilir ve seans takvime işlenir.
+                Onaylandığında {sector.clientSingular.toLowerCase()}a otomatik bildirim iletilir ve seans takvime işlenir.
               </p>
             </div>
 

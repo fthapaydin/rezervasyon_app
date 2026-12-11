@@ -47,7 +47,7 @@ export default function QRCodeModal({ clinic, onClose }) {
       />
 
       {/* Modal Card */}
-      <div className="relative bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 md:p-8 z-10 animate-in zoom-in-95 duration-200 border border-gray-100 max-h-[92vh] overflow-y-auto font-[Inter]">
+      <div className="relative bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 md:p-8 z-10 animate-in zoom-in-95 duration-200 border border-gray-100 max-h-[92vh] overflow-y-auto">
         
         {/* Close Button */}
         <button
@@ -71,7 +71,7 @@ export default function QRCodeModal({ clinic, onClose }) {
         {/* PRINTABLE STAND CONTAINER */}
         <div 
           ref={printRef}
-          className="bg-gradient-to-b from-slate-50 via-white to-emerald-50/40 border-2 border-emerald-600/30 rounded-3xl p-6 text-center shadow-md relative overflow-hidden"
+          className="bg-slate-50 border-2 border-emerald-600/30 rounded-3xl p-6 text-center shadow-md relative overflow-hidden"
         >
           {/* Clinic Brand Header */}
           <div className="flex flex-col items-center gap-2 mb-4">
@@ -87,7 +87,7 @@ export default function QRCodeModal({ clinic, onClose }) {
             )}
             <div>
               <h4 className="text-[17px] font-extrabold text-gray-900">{clinic?.name || 'Fizyoterapi Kliniği'}</h4>
-              <p className="text-[11px] text-emerald-700 font-semibold tracking-wide uppercase">Online Randevu Standı</p>
+              <p className="text-[11px] text-emerald-700 font-semibold tracking-wide">Online Randevu Standı</p>
             </div>
           </div>
 

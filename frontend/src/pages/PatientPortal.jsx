@@ -123,7 +123,7 @@ export default function PatientPortal() {
   const maxDateStr = maxDate.toISOString().split('T')[0];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-emerald-50 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
 
         {/* Logo & Brand */}
@@ -331,7 +331,7 @@ export default function PatientPortal() {
               talebinizi inceleyerek onaylayacak ve sizinle iletişime geçecektir.
             </p>
             <div className="bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3 text-[12px] text-emerald-700 mb-6">
-              📅 İstediğiniz tarih ve saat için randevunuz onay beklemektedir.
+              İstediğiniz tarih ve saat için randevunuz onay beklemektedir.
             </div>
             <button
               onClick={() => {

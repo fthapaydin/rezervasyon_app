@@ -180,7 +180,7 @@ export default function Reports({
   }, [patients]);
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // 👨‍⚕️ PERSONEL BAZLI ANALİZ & KIRILIM (Staff Performance Analysis)
+  // PERSONEL BAZLI ANALİZ & KIRILIM (Staff Performance Analysis)
   // ═══════════════════════════════════════════════════════════════════════════
 
   const staffAnalysis = useMemo(() => {
@@ -779,7 +779,7 @@ export default function Reports({
                         </div>
                       </div>
 
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider shrink-0 ${
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md  tracking-wider shrink-0 ${
                         member.role === 'admin' 
                           ? 'bg-purple-100 text-purple-700'
                           : member.role === 'secretary'
@@ -822,7 +822,7 @@ export default function Reports({
                     {/* En Çok Yaptığı Tedavi Türü */}
                     <div className="bg-slate-50 rounded-lg p-2.5 text-xs flex items-center justify-between border border-slate-100">
                       <div className="min-w-0 pr-2">
-                        <span className="text-[10px] uppercase tracking-wider text-slate-500 font-bold block">
+                        <span className="text-[10px] tracking-wider text-slate-500 font-bold block">
                           En Çok Uygulanan Tedavi
                         </span>
                         <span className="font-semibold text-slate-800 truncate block">
@@ -912,7 +912,7 @@ export default function Reports({
             {/* Tablo Gövdesi */}
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-600">
-                <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                <thead className="bg-slate-50 text-[11px] tracking-wider text-slate-500 border-b border-slate-200">
                   <tr>
                     <th className="py-3 px-4 font-bold">Fizyoterapist / Doktor</th>
                     <th className="py-3 px-4 font-bold">Uygulanan Tedavi</th>
@@ -982,7 +982,7 @@ export default function Reports({
                             </span>
                             {row.cancelled_or_postponed > 0 && (
                               <span className="px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-600 font-bold" title="Ertelenen veya İptal">
-                                ✕ {row.cancelled_or_postponed}
+                                {row.cancelled_or_postponed}
                               </span>
                             )}
                           </div>

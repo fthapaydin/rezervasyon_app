@@ -355,7 +355,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                 <option value="">Önce hasta seçin...</option>
                 {selectedDebtor && (
                   <option value="all" className="font-bold text-emerald-800 bg-emerald-50">
-                    ⭐ Tüm Seanslar (Toplu Ödeme — Kalan Borç: {selectedDebtor.debt.toLocaleString('tr-TR')} ₺)
+                    Tüm Seanslar (Toplu Ödeme — Kalan Borç: {selectedDebtor.debt.toLocaleString('tr-TR')} ₺)
                   </option>
                 )}
                 {sessions
@@ -431,12 +431,12 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
             <table className="w-full min-w-[600px]">
               <thead>
                 <tr className="border-b border-gray-100">
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Tarih</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Hasta</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Hizmet</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Yöntem</th>
-                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Tutar</th>
-                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Makbuz & Paylaş</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Tarih</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Hasta</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Hizmet</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Yöntem</th>
+                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Tutar</th>
+                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Makbuz & Paylaş</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -501,13 +501,13 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
             <table className="w-full min-w-[600px]">
               <thead>
                 <tr className="border-b border-gray-100">
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Hasta</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Telefon</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Seans Sayısı</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Toplam Tutar</th>
-                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Ödenen</th>
-                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">Kalan Borç</th>
-                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">İşlem</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Hasta</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Telefon</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Seans Sayısı</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Toplam Tutar</th>
+                  <th className="text-left px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Ödenen</th>
+                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">Kalan Borç</th>
+                  <th className="text-right px-5 py-3 text-[11px] font-semibold text-gray-400 tracking-wider">İşlem</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">

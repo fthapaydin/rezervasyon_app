@@ -30,18 +30,8 @@ import OfflineBanner from './components/common/OfflineBanner';
 
 import { API_URL } from './lib/api';
 import { clearSession, hasValidToken, refreshSession, setSessionExpiredHandler } from './lib/session';
-
-const pageMeta = {
-  dashboard:  { title: 'Dashboard',           subtitle: 'Klinik performansınızın genel görünümü' },
-  patients:   { title: 'Hasta Yönetimi',       subtitle: 'Hasta kayıtlarını görüntüleyin ve yönetin' },
-  sessions:   { title: 'Seans Takvimi',        subtitle: 'Haftalık takvim üzerinden randevu planlayın' },
-  treatments: { title: 'Tedavi & Hizmetler',   subtitle: 'Sunduğunuz hizmetleri düzenleyin' },
-  staff:      { title: 'Ekip & Personel',      subtitle: 'Fizyoterapistleri ve çalışan yetkilerini yönetin' },
-  payments:   { title: 'Ödemeler',             subtitle: 'Tahsilat ve finans takibi' },
-  reports:    { title: 'Raporlar',             subtitle: 'Grafikler ve istatistikler' },
-  requests:   { title: 'Randevu Talepleri',    subtitle: 'Hastaların randevu taleplerini onaylayın veya reddedin' },
-  settings:   { title: 'Klinik Ayarları',      subtitle: 'Logo, tema rengi, çalışma saatleri ve WhatsApp entegrasyonu' },
-};
+import { getTabMeta } from './lib/navigation';
+import { isTabEnabled } from './lib/sectorUtils';
 
 function App() {
   const { toast } = useToast();
@@ -165,7 +155,7 @@ function App() {
     }
   }, [clinic?.id]);
 
-  // 🔔 1. Supabase Realtime Subscription (Yeni talep anında yakala - Sandbox demoda kapalı)
+  // 1. Supabase Realtime Subscription (Yeni talep anında yakala - Sandbox demoda kapalı)
   useEffect(() => {
     if (!clinic?.id || clinic?.is_demo_sandbox) return;
 
@@ -185,7 +175,7 @@ function App() {
     };
   }, [clinic?.id, clinic?.is_demo_sandbox]);
 
-  // 🔔 2. Arka plan otomatik senkronizasyon (Her 25 saniyede bir sessiz kontrol)
+  // 2. Arka plan otomatik senkronizasyon (Her 25 saniyede bir sessiz kontrol)
   useEffect(() => {
     if (!clinic?.id || clinic?.is_demo_sandbox) return;
 
@@ -198,7 +188,7 @@ function App() {
 
   const pendingCount = requests.filter(r => r.status === 'bekliyor').length;
 
-  // 🔔 3. Yeni talep geldiğinde anında Ses + Toast + Masaüstü Push uyarısı
+  // 3. Yeni talep geldiğinde anında Ses + Toast + Masaüstü Push uyarısı
   useEffect(() => {
     if (lastPendingCountRef.current !== null && pendingCount > lastPendingCountRef.current) {
       // Yeni bir talep eklendi!
@@ -209,13 +199,13 @@ function App() {
 
       toast.warning(
         `"${patientName}" online randevu talebinde bulundu!`,
-        '🚨 Yeni Randevu Talebi!'
+        'Yeni Randevu Talebi!'
       );
 
       // Masaüstü bildirim
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
         try {
-          const notif = new Notification('🚨 Yeni Randevu Talebi!', {
+          const notif = new Notification('Yeni Randevu Talebi!', {
             body: `${patientName} randevu talebi gönderdi. İncelemek için tıklayınız.`,
             icon: '/favicon.svg',
             tag: 'new-session-request',
@@ -232,7 +222,7 @@ function App() {
     lastPendingCountRef.current = pendingCount;
   }, [pendingCount, requests]);
 
-  // 🔔 4. Onay bekleyen talep varken "Dakikada Bir" Sesli Hatırlatma
+  // 4. Onay bekleyen talep varken "Dakikada Bir" Sesli Hatırlatma
   useEffect(() => {
     if (pendingCount === 0) return;
 
@@ -244,7 +234,7 @@ function App() {
     return () => clearInterval(minuteReminder);
   }, [pendingCount]);
 
-  // 🔔 5. Sekme Başlığı Yanıp Sönme Efekti (Arka plandaki kullanıcı için)
+  // 5. Sekme Başlığı Yanıp Sönme Efekti (Arka plandaki kullanıcı için)
   useEffect(() => {
     if (pendingCount === 0) {
       document.title = 'Fizyotim — Klinik Yönetim Sistemi';
@@ -254,8 +244,8 @@ function App() {
     let toggle = false;
     const titleBlinker = setInterval(() => {
       document.title = toggle 
-        ? `🚨 (${pendingCount}) YENİ RANDEVU! — Fizyotim` 
-        : `🔔 Onay Bekleyen Talep (${pendingCount}) — Fizyotim`;
+        ? `(${pendingCount}) Yeni talep — Fizyotim` 
+        : `Onay Bekleyen Talep (${pendingCount}) — Fizyotim`;
       toggle = !toggle;
     }, 1200);
 
@@ -397,6 +387,11 @@ function App() {
     }
   }, [activeUser, activeTab]);
 
+  // Modül kapatıldıysa o sekmede kalma
+  useEffect(() => {
+    if (clinic && !isTabEnabled(clinic, activeTab)) setActiveTab('dashboard');
+  }, [clinic, activeTab]);
+
   const openPatientDetail = (id) => {
     setSelectedPatientId(id);
     setActiveTab('patients');
@@ -445,21 +440,10 @@ function App() {
   }
 
   const sector = getClinicSectorConfig(clinic);
-  const dynamicMetaMap = {
-    dashboard:  { title: 'Dashboard',                   subtitle: `${sector.businessSingular} performansınızın genel görünümü` },
-    patients:   { title: sector.clientManagementTitle,  subtitle: sector.clientSubtitle },
-    sessions:   { title: 'Seans Takvimi',               subtitle: 'Haftalık takvim üzerinden randevu planlayın' },
-    treatments: { title: sector.servicePlural,          subtitle: sector.serviceSubtitle },
-    staff:      { title: `${sector.staffPlural} & Ekip`, subtitle: sector.staffSubtitle },
-    payments:   { title: 'Ödemeler & Kasa',             subtitle: 'Tahsilat ve finans takibi' },
-    reports:    { title: 'İstatistik & Raporlar',       subtitle: 'Grafikler ve performans analizleri' },
-    requests:   { title: 'Randevu Talepleri',           subtitle: `${sector.clientPlural}ın online randevu taleplerini onaylayın veya reddedin` },
-    settings:   { title: `${sector.businessSingular} Ayarları`, subtitle: `Branş şablonu, logo, çalışma saatleri ve tercihler` },
-  };
-  const meta = dynamicMetaMap[activeTab] || dynamicMetaMap.dashboard;
+  const meta = getTabMeta(clinic, activeTab);
 
   return (
-    <div className="flex h-screen overflow-hidden font-[Inter] relative">
+    <div className="flex h-screen overflow-hidden relative">
       <OfflineBanner />
       <Sidebar
         activeTab={activeTab}
@@ -492,54 +476,44 @@ function App() {
         <AnnouncementBanner onOpenModal={() => setShowAnnouncementsModal(true)} />
 
         {clinic?.is_demo_sandbox && (
-          <div className="bg-slate-900 text-white px-4 py-2.5 border-b border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-[12px] shrink-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[10px] uppercase tracking-wider">
-                Şifresiz Canlı Demo
-              </span>
-              <span className="text-slate-300 font-medium hidden sm:inline">Sektör Değiştir:</span>
-              <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5 sm:pb-0">
-                {SECTOR_LIST.map((s) => {
-                  const isActiveSec = sector.sectorKey === s.id;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => handleSwitchDemoSector(s.id)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer shrink-0 flex items-center gap-1 ${
-                        isActiveSec
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                          : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
-                      }`}
-                    >
-                      <span>{s.icon}</span>
-                      <span>{s.shortLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          <div className={`px-4 md:px-8 py-2 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-[13px] shrink-0 ${isDark ? 'bg-gray-900 border-gray-800 text-gray-300' : 'bg-emerald-50 border-emerald-100 text-gray-700'}`}>
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="font-medium text-emerald-800 shrink-0">Demo hesabı</span>
+              <label className="flex items-center gap-2 min-w-0">
+                <span className="text-gray-500 hidden sm:inline shrink-0">Sektör</span>
+                <select
+                  value={sector.sectorKey}
+                  onChange={(e) => handleSwitchDemoSector(e.target.value)}
+                  className="h-8 pl-2.5 pr-7 rounded-md border border-emerald-200 bg-white text-[13px] text-gray-800 cursor-pointer"
+                >
+                  {SECTOR_LIST.map((s) => (
+                    <option key={s.id} value={s.id}>{s.shortLabel}</option>
+                  ))}
+                </select>
+              </label>
+              <span className="text-gray-500 hidden xl:inline truncate">Örnek verilerle dolaşıyorsunuz; değişiklikler kaydedilmez.</span>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleExitDemoAndSignup}
-                className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[12px] transition cursor-pointer shadow-sm"
-              >
-                Kendi Hesabımı 30 Saniyede Ücretsiz Aç →
-              </button>
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-medium transition cursor-pointer"
+                className="h-8 px-3 rounded-md text-gray-600 hover:bg-emerald-100/60 transition-colors cursor-pointer"
               >
-                Demodan Çık
+                Demodan çık
+              </button>
+              <button
+                type="button"
+                onClick={handleExitDemoAndSignup}
+                className="h-8 px-3.5 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-medium transition-colors cursor-pointer"
+              >
+                Kendi hesabımı aç
               </button>
             </div>
           </div>
         )}
 
-        <main className={`flex-1 overflow-y-auto ${isDark ? 'bg-gray-950' : 'bg-[#f8fafb]'}`}>
+        <main className={`flex-1 overflow-y-auto ${isDark ? 'bg-gray-950' : 'bg-gray-50'}`}>
           <div className="max-w-[1200px] mx-auto p-4 md:p-8">
             {loading ? (
               <div className="flex items-center justify-center h-64">

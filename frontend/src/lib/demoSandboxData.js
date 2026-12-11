@@ -27,12 +27,12 @@ const SECTOR_DEMO_PROFILES = {
       { full_name: 'Fzt. Elif Aksoy', role: 'therapist', title: 'Klinik Pilates Uzmanı', color: '#7c3aed' }
     ],
     clients: [
-      { full_name: 'Ahmet Yılmaz', phone: '05324101122', age: 42, gender: 'Erkek', complaint: '🦴 Bel / Fıtık (L4-L5 Disk Hernisi)', total_sessions: 10, clinical: { vas_pain: 3, pain_location: 'L4-L5 Lomber Bölge', rom_notes: 'Fleksiyon 75° açıldı, sabah tutukluğu azaldı' } },
-      { full_name: 'Zeynep Karaca', phone: '05335123344', age: 29, gender: 'Kadın', complaint: '📐 Postür & Skolyoz (3D Schroth)', total_sessions: 12, clinical: { vas_pain: 2, pain_location: 'Torakal Eğrilik', rom_notes: 'Rotasyonel solunum egzersizi verildi' } },
-      { full_name: 'Murat Özkan', phone: '05446205566', age: 35, gender: 'Erkek', complaint: '🦵 Diz & Menisküs (ACL Cerrahi Sonrası)', total_sessions: 10, clinical: { vas_pain: 4, pain_location: 'Sağ Diz Ön Çapraz Bağ', rom_notes: 'Quadriceps izometrik + kapalı kinetik zincir' } },
-      { full_name: 'Ayşe Demirci', phone: '05357807788', age: 51, gender: 'Kadın', complaint: '🏃 Omuz / Kol (Donuk Omuz)', total_sessions: 8, clinical: { vas_pain: 5, pain_location: 'Sol Omuz Kapsül', rom_notes: 'Abduksiyon 110°' } },
-      { full_name: 'Caner Aydın', phone: '05059102233', age: 38, gender: 'Erkek', complaint: '💆‍♂️ Boyun Ağrısı & Servikal Düzleşme', total_sessions: 8, clinical: { vas_pain: 2, pain_location: 'C5-C6 Servikal', rom_notes: 'Kuru iğneleme + mobilizasyon uygulandı' } },
-      { full_name: 'Selma Arslan', phone: '05362229900', age: 46, gender: 'Kadın', complaint: '🦶 Topuk Dikeni & Plantar Fasiit', total_sessions: 6, clinical: { vas_pain: 3, pain_location: 'Sağ Kalkaneus', rom_notes: 'Germe protokolü devam ediyor' } }
+      { full_name: 'Ahmet Yılmaz', phone: '05324101122', age: 42, gender: 'Erkek', complaint: 'Bel / Fıtık (L4-L5 Disk Hernisi)', total_sessions: 10, clinical: { vas_pain: 3, pain_location: 'L4-L5 Lomber Bölge', rom_notes: 'Fleksiyon 75° açıldı, sabah tutukluğu azaldı' } },
+      { full_name: 'Zeynep Karaca', phone: '05335123344', age: 29, gender: 'Kadın', complaint: 'Postür & Skolyoz (3D Schroth)', total_sessions: 12, clinical: { vas_pain: 2, pain_location: 'Torakal Eğrilik', rom_notes: 'Rotasyonel solunum egzersizi verildi' } },
+      { full_name: 'Murat Özkan', phone: '05446205566', age: 35, gender: 'Erkek', complaint: 'Diz & Menisküs (ACL Cerrahi Sonrası)', total_sessions: 10, clinical: { vas_pain: 4, pain_location: 'Sağ Diz Ön Çapraz Bağ', rom_notes: 'Quadriceps izometrik + kapalı kinetik zincir' } },
+      { full_name: 'Ayşe Demirci', phone: '05357807788', age: 51, gender: 'Kadın', complaint: 'Omuz / Kol (Donuk Omuz)', total_sessions: 8, clinical: { vas_pain: 5, pain_location: 'Sol Omuz Kapsül', rom_notes: 'Abduksiyon 110°' } },
+      { full_name: 'Caner Aydın', phone: '05059102233', age: 38, gender: 'Erkek', complaint: 'Boyun Ağrısı & Servikal Düzleşme', total_sessions: 8, clinical: { vas_pain: 2, pain_location: 'C5-C6 Servikal', rom_notes: 'Kuru iğneleme + mobilizasyon uygulandı' } },
+      { full_name: 'Selma Arslan', phone: '05362229900', age: 46, gender: 'Kadın', complaint: 'Topuk Dikeni & Plantar Fasiit', total_sessions: 6, clinical: { vas_pain: 3, pain_location: 'Sağ Kalkaneus', rom_notes: 'Germe protokolü devam ediyor' } }
     ]
   },
   diyetisyen: {
@@ -44,11 +44,11 @@ const SECTOR_DEMO_PROFILES = {
       { full_name: 'Dyt. Melis Koç', role: 'therapist', title: 'Fonksiyonel Beslenme', color: '#db2777' }
     ],
     clients: [
-      { full_name: 'Seda Nur Yalçın', phone: '05324101122', age: 31, gender: 'Kadın', complaint: '🥗 Kilo Kontrolü & İnsülin Direnci (-8 kg hedef)', total_sessions: 8, clinical: { height: '166', weight: '74.2', target_weight: '66', body_fat: '31.4', diet_notes: 'Günde 2.5L su tüketimi, akşam karbonhidrat azaltıldı' } },
-      { full_name: 'Emre Kılıç', phone: '05335123344', age: 27, gender: 'Erkek', complaint: '💪 Sporcu Beslenmesi & Kas Kütlesi Artışı', total_sessions: 10, clinical: { height: '182', weight: '81.5', target_weight: '85', body_fat: '14.2', diet_notes: 'Antrenman sonrası 35g protein protokolü' } },
-      { full_name: 'Gülşen Tekin', phone: '05446205566', age: 34, gender: 'Kadın', complaint: '🤰 Gebelik & Emzirme Dönemi Beslenmesi', total_sessions: 6, clinical: { height: '163', weight: '65.0', target_weight: '62', body_fat: '26.5', diet_notes: 'Demir ve folat dengeli ara öğün listesi' } },
-      { full_name: 'Hakan Polat', phone: '05357807788', age: 45, gender: 'Erkek', complaint: '🩸 Tip-2 Diyabet & Kolesterol Diyeti', total_sessions: 8, clinical: { height: '175', weight: '92.4', target_weight: '80', body_fat: '29.8', diet_notes: 'Düşük glisemik indeks programı' } },
-      { full_name: 'Deniz Soylu', phone: '05059102233', age: 25, gender: 'Kadın', complaint: '🌱 Eliminasyon & Mikrobiyota Programı', total_sessions: 6, clinical: { height: '170', weight: '61.8', target_weight: '60', body_fat: '22.0', diet_notes: 'Laktozsuz & glutensiz 3. hafta kontrolü' } }
+      { full_name: 'Seda Nur Yalçın', phone: '05324101122', age: 31, gender: 'Kadın', complaint: 'Kilo Kontrolü & İnsülin Direnci (-8 kg hedef)', total_sessions: 8, clinical: { height: '166', weight: '74.2', target_weight: '66', body_fat: '31.4', diet_notes: 'Günde 2.5L su tüketimi, akşam karbonhidrat azaltıldı' } },
+      { full_name: 'Emre Kılıç', phone: '05335123344', age: 27, gender: 'Erkek', complaint: 'Sporcu Beslenmesi & Kas Kütlesi Artışı', total_sessions: 10, clinical: { height: '182', weight: '81.5', target_weight: '85', body_fat: '14.2', diet_notes: 'Antrenman sonrası 35g protein protokolü' } },
+      { full_name: 'Gülşen Tekin', phone: '05446205566', age: 34, gender: 'Kadın', complaint: 'Gebelik & Emzirme Dönemi Beslenmesi', total_sessions: 6, clinical: { height: '163', weight: '65.0', target_weight: '62', body_fat: '26.5', diet_notes: 'Demir ve folat dengeli ara öğün listesi' } },
+      { full_name: 'Hakan Polat', phone: '05357807788', age: 45, gender: 'Erkek', complaint: 'Tip-2 Diyabet & Kolesterol Diyeti', total_sessions: 8, clinical: { height: '175', weight: '92.4', target_weight: '80', body_fat: '29.8', diet_notes: 'Düşük glisemik indeks programı' } },
+      { full_name: 'Deniz Soylu', phone: '05059102233', age: 25, gender: 'Kadın', complaint: 'Eliminasyon & Mikrobiyota Programı', total_sessions: 6, clinical: { height: '170', weight: '61.8', target_weight: '60', body_fat: '22.0', diet_notes: 'Laktozsuz & glutensiz 3. hafta kontrolü' } }
     ]
   },
   pilates: {
@@ -60,11 +60,11 @@ const SECTOR_DEMO_PROFILES = {
       { full_name: 'Kaan Doğan', role: 'therapist', title: 'Fonksiyonel & Postür', color: '#ea580c' }
     ],
     clients: [
-      { full_name: 'Pelin Su Özdemir', phone: '05324101122', age: 28, gender: 'Kadın', complaint: '🧘‍♀️ Birebir (1:1) Reformer & Sıkılaşma', total_sessions: 12 },
-      { full_name: 'Nazlı & Sinem (Düet)', phone: '05335123344', age: 32, gender: 'Kadın', complaint: '👯‍♀️ Düet Reformer Dersi Paketi', total_sessions: 8 },
-      { full_name: 'Bora Çetin', phone: '05446205566', age: 39, gender: 'Erkek', complaint: '📐 Masa Başı Postür & Core Güçlendirme', total_sessions: 10 },
-      { full_name: 'Derya Korkmaz', phone: '05357807788', age: 30, gender: 'Kadın', complaint: '🤰 Hamile (Prenatal) Pilatesi 24. Hafta', total_sessions: 8 },
-      { full_name: 'İrem Yıldız', phone: '05059102233', age: 24, gender: 'Kadın', complaint: '🤸‍♀️ Tower & Esneklik Serisi', total_sessions: 12 }
+      { full_name: 'Pelin Su Özdemir', phone: '05324101122', age: 28, gender: 'Kadın', complaint: 'Birebir (1:1) Reformer & Sıkılaşma', total_sessions: 12 },
+      { full_name: 'Nazlı & Sinem (Düet)', phone: '05335123344', age: 32, gender: 'Kadın', complaint: 'Düet Reformer Dersi Paketi', total_sessions: 8 },
+      { full_name: 'Bora Çetin', phone: '05446205566', age: 39, gender: 'Erkek', complaint: 'Masa Başı Postür & Core Güçlendirme', total_sessions: 10 },
+      { full_name: 'Derya Korkmaz', phone: '05357807788', age: 30, gender: 'Kadın', complaint: 'Hamile (Prenatal) Pilatesi 24. Hafta', total_sessions: 8 },
+      { full_name: 'İrem Yıldız', phone: '05059102233', age: 24, gender: 'Kadın', complaint: 'Tower & Esneklik Serisi', total_sessions: 12 }
     ]
   },
   psikoloji: {
@@ -76,10 +76,10 @@ const SECTOR_DEMO_PROFILES = {
       { full_name: 'Psk. Onur Yavuz', role: 'therapist', title: 'Çocuk & Ergen Uzmanı', color: '#e11d48' }
     ],
     clients: [
-      { full_name: 'M. K. (Bireysel Danışan)', phone: '05324101122', age: 33, gender: 'Kadın', complaint: '🧠 Kaygı Yönetimi & BDT Süreci', total_sessions: 8 },
-      { full_name: 'A. T. & E. T. (Çift)', phone: '05335123344', age: 37, gender: 'Diğer', complaint: '💑 Çift İletişimi & İlişki Terapisi', total_sessions: 6 },
-      { full_name: 'E. S. (Ergen Danışmanlığı)', phone: '05446205566', age: 16, gender: 'Erkek', complaint: '🎓 Sınav Kaygısı & Odaklanma', total_sessions: 8 },
-      { full_name: 'N. B. (Online Terapi)', phone: '05357807788', age: 29, gender: 'Kadın', complaint: '💻 Online Şema Terapi Seansı', total_sessions: 10 }
+      { full_name: 'M. K. (Bireysel Danışan)', phone: '05324101122', age: 33, gender: 'Kadın', complaint: 'Kaygı Yönetimi & BDT Süreci', total_sessions: 8 },
+      { full_name: 'A. T. & E. T. (Çift)', phone: '05335123344', age: 37, gender: 'Diğer', complaint: 'Çift İletişimi & İlişki Terapisi', total_sessions: 6 },
+      { full_name: 'E. S. (Ergen Danışmanlığı)', phone: '05446205566', age: 16, gender: 'Erkek', complaint: 'Sınav Kaygısı & Odaklanma', total_sessions: 8 },
+      { full_name: 'N. B. (Online Terapi)', phone: '05357807788', age: 29, gender: 'Kadın', complaint: 'Online Şema Terapi Seansı', total_sessions: 10 }
     ]
   },
   berber: {
@@ -91,11 +91,11 @@ const SECTOR_DEMO_PROFILES = {
       { full_name: 'Barış (Koltuk 3)', role: 'therapist', title: 'Saç Tasarım & Bakım', color: '#059669' }
     ],
     clients: [
-      { full_name: 'Burak Özçelik', phone: '05324101122', age: 28, gender: 'Erkek', complaint: '✂️ Skin Fade Saç + Sıcak Havlu Sakal Tıraşı', total_sessions: 6 },
-      { full_name: 'Serkan Acar (Damat Paketi)', phone: '05335123344', age: 31, gender: 'Erkek', complaint: '🤵 VIP Damat Tıraşı + Cilt Bakımı & Keratin', total_sessions: 2 },
-      { full_name: 'Oğuzhan Demir', phone: '05446205566', age: 24, gender: 'Erkek', complaint: '💈 Saç & Sakal Komple Bakım', total_sessions: 6 },
-      { full_name: 'Tolga Şen', phone: '05357807788', age: 36, gender: 'Erkek', complaint: '🧖‍♂️ Buharlı Cilt Bakımı & Siyah Maske', total_sessions: 4 },
-      { full_name: 'Mert Can Kaya', phone: '05059102233', age: 22, gender: 'Erkek', complaint: '✂️ Anatomik Saç Kesimi (Yanlar 0.5)', total_sessions: 6 }
+      { full_name: 'Burak Özçelik', phone: '05324101122', age: 28, gender: 'Erkek', complaint: 'Skin Fade Saç + Sıcak Havlu Sakal Tıraşı', total_sessions: 6 },
+      { full_name: 'Serkan Acar (Damat Paketi)', phone: '05335123344', age: 31, gender: 'Erkek', complaint: 'VIP Damat Tıraşı + Cilt Bakımı & Keratin', total_sessions: 2 },
+      { full_name: 'Oğuzhan Demir', phone: '05446205566', age: 24, gender: 'Erkek', complaint: 'Saç & Sakal Komple Bakım', total_sessions: 6 },
+      { full_name: 'Tolga Şen', phone: '05357807788', age: 36, gender: 'Erkek', complaint: 'Buharlı Cilt Bakımı & Siyah Maske', total_sessions: 4 },
+      { full_name: 'Mert Can Kaya', phone: '05059102233', age: 22, gender: 'Erkek', complaint: 'Anatomik Saç Kesimi (Yanlar 0.5)', total_sessions: 6 }
     ]
   },
   hali_saha: {
@@ -107,11 +107,11 @@ const SECTOR_DEMO_PROFILES = {
       { full_name: 'Saha 3 (8x8 Büyük Saha)', role: 'therapist', title: '8x8 Turnuva Sahası', color: '#ea580c' }
     ],
     clients: [
-      { full_name: 'Yıldızlar FC (Kpt: Emre)', phone: '05324101122', age: 29, gender: 'Erkek', complaint: '⚽ Çarşamba 21:00 Sabit Abone Takım (Kapora Alındı)', total_sessions: 4 },
-      { full_name: 'Kuzey Gücü (Kpt: Hakan)', phone: '05335123344', age: 32, gender: 'Erkek', complaint: '⚽ Haftalık 4 Maç Abonelik + Kaleci Eldiveni', total_sessions: 4 },
-      { full_name: 'Teknopark Yazılım Takımı', phone: '05446205566', age: 27, gender: 'Erkek', complaint: '🏆 Kurumsal Akşam Maçı (20:00 - 21:00)', total_sessions: 8 },
-      { full_name: 'Anadolu Gençlik (Kpt: Yusuf)', phone: '05357807788', age: 23, gender: 'Erkek', complaint: '⚽ Tek Maç Rezervasyon + Video Kayıt', total_sessions: 1 },
-      { full_name: 'Gebze Masterlar (Kpt: Ali)', phone: '05059102233', age: 41, gender: 'Erkek', complaint: '⚽ Cuma 22:00 Aylık Abone', total_sessions: 4 }
+      { full_name: 'Yıldızlar FC (Kpt: Emre)', phone: '05324101122', age: 29, gender: 'Erkek', complaint: 'Çarşamba 21:00 Sabit Abone Takım (Kapora Alındı)', total_sessions: 4 },
+      { full_name: 'Kuzey Gücü (Kpt: Hakan)', phone: '05335123344', age: 32, gender: 'Erkek', complaint: 'Haftalık 4 Maç Abonelik + Kaleci Eldiveni', total_sessions: 4 },
+      { full_name: 'Teknopark Yazılım Takımı', phone: '05446205566', age: 27, gender: 'Erkek', complaint: 'Kurumsal Akşam Maçı (20:00 - 21:00)', total_sessions: 8 },
+      { full_name: 'Anadolu Gençlik (Kpt: Yusuf)', phone: '05357807788', age: 23, gender: 'Erkek', complaint: 'Tek Maç Rezervasyon + Video Kayıt', total_sessions: 1 },
+      { full_name: 'Gebze Masterlar (Kpt: Ali)', phone: '05059102233', age: 41, gender: 'Erkek', complaint: 'Cuma 22:00 Aylık Abone', total_sessions: 4 }
     ]
   }
 };

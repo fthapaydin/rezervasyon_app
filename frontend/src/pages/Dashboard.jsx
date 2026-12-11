@@ -7,7 +7,7 @@ import { sendWhatsAppReminder } from '../lib/reminder';
 import EmptyState from '../components/ui/EmptyState';
 import { getSessionLocation } from '../lib/sessionLocationUtils';
 import { LocationBadge } from '../components/common/LocationSelector';
-import { getClinicSectorConfig } from '../lib/sectorUtils';
+import { getClinicSectorConfig, isModuleEnabled } from '../lib/sectorUtils';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../components/ui/Toast';
 
@@ -104,6 +104,7 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
   const showOnboardingCard = !clinic?.is_demo_sandbox && !dismissOnboarding && (patients.length === 0 || sessions.length === 0);
   const completedSteps = 1 + (patients.length > 0 ? 1 : 0) + (sessions.length > 0 ? 1 : 0);
 
+  const paymentsOn = isModuleEnabled(clinic, 'payments');
   const stats = [
     {
       label: `Toplam ${sector.clientSingular}`,
@@ -131,35 +132,35 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
       icon: CreditCard,
       isFinancial: true
     },
-  ];
+  ].filter((st) => paymentsOn || !st.isFinancial);
 
   return (
-    <div className="space-y-6 font-[Inter]">
+    <div className="space-y-6">
       {/* 14 Günlük Ücretsiz Deneme & Abonelik Satın Alma Çubuğu */}
       {isTrialClinic && (
-        <div className="p-4 rounded-xl bg-gradient-to-r from-emerald-950 via-slate-900 to-slate-900 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border border-emerald-500/30 shadow-xs">
+        <div className="p-4 rounded-xl bg-white border border-gray-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-300 shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-700 shrink-0">
               <Crown size={18} />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[13px] font-bold text-white">14 Günlük Ücretsiz Deneme Hesabı</span>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span className="text-[14px] font-semibold text-gray-900">Deneme süresi</span>
+                <span className="text-[12px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800">
                   {remainingTrialDays} gün kaldı
                 </span>
               </div>
-              <p className="text-[12px] text-slate-300 mt-0.5">
-                Memnun kaldığınızda kesintisiz devam etmek ve ücretsiz veri aktarımı desteğinden yararlanmak için paketinizi seçebilirsiniz.
+              <p className="text-[13px] text-gray-500 mt-0.5">
+                Devam etmek isterseniz süre bitmeden aboneliğinizi başlatabilirsiniz; verileriniz olduğu gibi kalır.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => { setUpgradeSuccess(false); setShowUpgradeModal(true); }}
-            className="h-9 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[12px] transition-colors shrink-0 cursor-pointer flex items-center gap-1.5"
+            className="h-9 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-medium text-[13px] transition-colors shrink-0 cursor-pointer flex items-center gap-1.5"
           >
-            <span>Aboneliği Başlat (₺250/ay)</span>
+            <span>Aboneliği başlat · ₺250/ay</span>
             <ArrowRight size={14} />
           </button>
         </div>
@@ -256,17 +257,12 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
 
       {/* Onay Bekleyen Randevu Talepleri Vurgu Bannerı */}
       {pendingRequests.length > 0 && (
-        <div className="p-4 sm:p-5 rounded-xl bg-slate-900 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-800 shadow-2xs">
+        <div className="p-4 sm:px-5 rounded-xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h4 className="text-[14px] font-bold tracking-tight">
-                Onay Bekleyen {pendingRequests.length} Yeni Randevu Talebi
-              </h4>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-                Yeni
-              </span>
-            </div>
-            <p className="text-[12px] text-slate-400 mt-0.5 truncate">
+            <h4 className="text-[14px] font-semibold text-amber-900">
+              {pendingRequests.length} randevu talebi onay bekliyor
+            </h4>
+            <p className="text-[13px] text-amber-800/80 mt-0.5 truncate">
               {pendingRequests[0]?.patient?.full_name ? `Son talep: ${pendingRequests[0].patient.full_name} (${pendingRequests[0].requested_date} - ${pendingRequests[0].requested_time?.substring(0, 5)})` : `${sector.clientPlural} online randevu takviminden talep oluşturdu.`}
             </p>
           </div>
@@ -274,9 +270,9 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
           <button
             type="button"
             onClick={() => onNavigateToRequests ? onNavigateToRequests() : (setActiveTab && setActiveTab('requests'))}
-            className="h-8 px-4 rounded-lg bg-white text-slate-900 hover:bg-slate-100 font-semibold text-[12px] transition-colors shrink-0 cursor-pointer self-end sm:self-auto"
+            className="h-9 px-4 rounded-lg bg-white border border-amber-200 text-amber-900 hover:bg-amber-100 font-medium text-[13px] transition-colors shrink-0 cursor-pointer self-end sm:self-auto"
           >
-            Talepleri İncele &amp; Onayla
+            Taleplere git
           </button>
         </div>
       )}
@@ -291,7 +287,7 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
               className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors"
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-slate-400 tracking-wider block">
                   {s.label}
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -396,30 +392,9 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
         </div>
 
         <div className="lg:col-span-2 space-y-4">
-          <div className="bg-slate-900 rounded-xl p-5 text-white border border-slate-800 shadow-2xs">
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[11px] font-semibold tracking-wider uppercase text-slate-400 block">
-                {sector.businessSingular} Ciro Durumu
-              </span>
-              <button
-                type="button"
-                onClick={toggleHideFinancials}
-                title={hideFinancials ? 'Tutarları Göster' : 'Tutarları Gizle'}
-                className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                {hideFinancials ? <EyeOff size={14} /> : <Eye size={14} />}
-              </button>
-            </div>
-            <p className={`text-3xl font-bold tracking-tight text-white ${hideFinancials ? 'font-mono tracking-wider' : ''}`}>
-              {hideFinancials ? '•••• ₺' : `${totalRevenue.toLocaleString('tr-TR')} ₺`}
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1.5">
-              Kayıtlı {payments.length} adet tahsilat işlemi üzerinden hesaplandı.
-            </p>
-          </div>
 
           <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
-            <h4 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">
+            <h4 className="text-[11px] font-semibold text-slate-400 tracking-wider mb-3">
               Seans Dağılım Özeti
             </h4>
             <div className="space-y-2.5">

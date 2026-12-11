@@ -10,19 +10,19 @@ function cleanText(text) {
 
 const TYPE_STYLES = {
   campaign: {
-    bg: 'bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 text-white',
+    bg: 'bg-purple-600 text-white',
     badge: 'KAMPANYA',
   },
   info: {
-    bg: 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white',
+    bg: 'bg-blue-600 text-white',
     badge: 'GÜNCELLEME',
   },
   warning: {
-    bg: 'bg-gradient-to-r from-amber-600 to-orange-600 text-white',
+    bg: 'bg-amber-600 text-white',
     badge: 'ÖNEMLİ',
   },
   success: {
-    bg: 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white',
+    bg: 'bg-emerald-600 text-white',
     badge: 'BİLGİ',
   },
 };
@@ -111,7 +111,7 @@ export default function AnnouncementBanner({ onOpenModal }) {
   const displayItems = visibleAnnouncements.slice(0, 1);
 
   return (
-    <div className="space-y-1 z-30 font-[Inter]">
+    <div className="space-y-1 z-30">
       {displayItems.map((item) => {
         const style = TYPE_STYLES[item.type] || TYPE_STYLES.campaign;
 
@@ -121,7 +121,7 @@ export default function AnnouncementBanner({ onOpenModal }) {
             className={`${style.bg} px-4 py-2.5 shadow-sm transition-all animate-in fade-in slide-in-from-top-2 duration-200 flex items-center justify-between gap-3 text-[13px]`}
           >
             <div className="flex items-center gap-2.5 max-w-5xl mx-auto flex-1 min-w-0">
-              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/25 uppercase tracking-wider shrink-0">
+              <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-white/25 tracking-wider shrink-0">
                 {style.badge}
               </span>
               <div className="flex flex-wrap items-center gap-2 min-w-0">

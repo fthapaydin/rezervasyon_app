@@ -10,14 +10,14 @@ export default function NotFound({ onGoHome }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-4 font-[Inter]">
+    <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-4">
       <div className="w-full max-w-lg">
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xl p-8 md:p-10 text-center relative overflow-hidden">
           {/* Subtle Top Glow Accent */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-indigo-500 rounded-full" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-1.5 bg-emerald-500 rounded-full" />
 
           {/* Badge */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold uppercase tracking-wider mb-4 border border-slate-200/60">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold tracking-wider mb-4 border border-slate-200/60">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
             <span>Hata Kodu: 404</span>
           </div>
