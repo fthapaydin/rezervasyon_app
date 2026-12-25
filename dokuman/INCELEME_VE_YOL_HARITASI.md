@@ -434,7 +434,7 @@ Dal: üç uygulamada da `arayuz-moduler`.
 - Çalışma saati ve saat aralığı yalnızca randevu sitesinde denetlenir, veritabanı işlevi denetlemez.
 - Gece yarısını geçen mesai (örn. 01:00'e kadar) desteklenmiyor; halı saha için gerekebilir.
 - Borç, hizmetin bugünkü fiyatından hesaplanır; fiyat değişince eski borçlar da değişir. Randevuya fiyat yazılmalı.
-- "Gelmedi" işaretlenen randevu borca yazılmaya devam ediyor; işletme kararı gerekiyor.
+- "Gelmedi" işaretlenen ve henüz gelmemiş randevu borca yazılmaya devam ediyor; işletme kararı gerekiyor.
 - Panelde eski bir süper admin (`pages/SuperAdmin.jsx`) ve randevu sayfası (`PatientPortal.jsx`) duruyor; ayrı uygulamalar varken kaldırılmalı veya yönlendirilmeli.
 - Randevu sitesinde takvim "Fark etmez" sunuyor, form yine de personel seçtiriyor.
 - Backend'de yalnızca geliştirmede kullanılan nodemon için orta seviye iki güvenlik uyarısı var.
@@ -442,6 +442,22 @@ Dal: üç uygulamada da `arayuz-moduler`.
 - Ürün adı kararı (bkz. 6. Marka): sektör şablonlarında farklı adlar var, genel ad şimdilik "Fizyotim".
 - `npm test` (kök dizin) canlı veritabanında kayıt değiştiriyor; test projesi açılmadan çalıştırılmamalı.
 - Karekod görseli dış bir servisten (api.qrserver.com) geliyor.
+
+### Kural incelemesi, güvenlik ve süper admin — Durum (25.12.2026): kod tamam, yayına alınmadı
+Kurallar ve her birinin durumu: `dokuman/SPEC.md`. Yeni işte önce kural yazılır.
+
+**Yayına alırken (elle), sırayla**
+1. [ ] Önceki migration'lardan sonra `20261225_02_yetki_ve_gizlilik.sql` çalıştırılacak. **Yeni backend ve arayüzlerden önce** çalışmalı. `20261211_01` bir daha çalıştırılırsa bu da ardından yeniden çalıştırılmalı.
+2. [ ] Hemen ardından backend ve üç arayüz birlikte yayına alınacak. Arada kalan sürede eski süper admin müşteri ve randevu sayılarını gösteremez.
+3. [ ] `node backend/scripts/totp-secret.js` ile anahtar üretilip sunucuya `SUPERADMIN_TOTP_SECRET` olarak eklenecek, aynı anahtar doğrulama uygulamasına girilecek. Eklenmezse giriş yalnızca şifreyle çalışır.
+4. [ ] Backend `.env` dosyasına `BOOKING_URL` eklenecek (yoksa `https://randevu.fizyotim.com`).
+5. [ ] Barındırma Apache değilse `.htaccess` içindeki güvenlik başlıkları oranın ayarlarına yazılacak.
+6. [ ] Personel yetkileri gözden geçirilecek: ödeme yetkisi olmayan artık tutar görmez, ekip ve ayarları yalnızca yönetici rolü açar.
+
+**Karar bekleyenler**
+- Deneme süresi bitince hesap kapansın mı, yalnızca okunur mu olsun?
+- "Gelmedi" ve henüz gelmemiş randevular borca yazılsın mı?
+- Paneldeki eski `pages/SuperAdmin.jsx`, `DiagnosticsModal` ve süper admin deposundaki tek seferlik betikler (`update*.cjs`, `update1.js`, `update2.js`, `replace.py`, `fix_clinics.cjs`) silinsin mi?
 
 ### Fiyatlandırma önerisi
 Bugünkü fiyat (₺250/ay) incelenen Türk rakiplerin ücretli paketlerinin çok altında (₺500–3.480). Otomatik hatırlatma gelmeden fiyat artırmak zor; geldiğinde aşağıdaki paketler rakiplerin yine altında kalır. RandevuNet ücretsiz olduğu için yalnızca ucuzlukla satış yapmak da yeterli değil.

@@ -1,12 +1,14 @@
 // Kimlik doğrulama: bcrypt şifreler (app_credentials) + Supabase uyumlu JWT.
 // Token, Supabase projesinin JWT secret'ı ile imzalanır; böylece frontend
 // aynı token'ı supabase-js'e verip RLS'i (clinic_id / app_role claim'leri) kullanır.
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { createClient } = require('@supabase/supabase-js');
 
 const JWT_SECRET = (process.env.SUPABASE_JWT_SECRET || '').trim();
 const TOKEN_TTL_SECONDS = 12 * 60 * 60;
+const SUPERADMIN_TTL_SECONDS = 4 * 60 * 60; // platform yönetimi: daha kısa oturum
 const SUPERADMIN_SUB = '00000000-0000-0000-0000-000000000001';
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
@@ -19,18 +21,20 @@ const ROLE_DEFAULT_TABS = {
   secretary: ['sessions', 'requests', 'patients'],
   therapist: ['sessions', 'patients', 'requests']
 };
+// Ekip ve ayarlar yalnızca sahip / yönetici rolünde açılır (veritabanı da böyle: is_clinic_manager)
+const MANAGER_ONLY_TABS = ['staff', 'settings'];
 
 function isAuthConfigured() {
   return JWT_SECRET.length >= 32;
 }
 
-function signToken(claims) {
+function signToken(claims, ttl = TOKEN_TTL_SECONDS) {
   const token = jwt.sign(
     { aud: 'authenticated', role: 'authenticated', ...claims },
     JWT_SECRET,
-    { algorithm: 'HS256', expiresIn: TOKEN_TTL_SECONDS }
+    { algorithm: 'HS256', expiresIn: ttl }
   );
-  return { token, expires_at: Date.now() + TOKEN_TTL_SECONDS * 1000 };
+  return { token, expires_at: Date.now() + ttl * 1000 };
 }
 
 function signClinicToken({ clinicId, staffId, appRole, email }) {
@@ -44,7 +48,7 @@ function signClinicToken({ clinicId, staffId, appRole, email }) {
 }
 
 function signSuperAdminToken(email) {
-  return signToken({ sub: SUPERADMIN_SUB, app_role: 'superadmin', email });
+  return signToken({ sub: SUPERADMIN_SUB, app_role: 'superadmin', email }, SUPERADMIN_TTL_SECONDS);
 }
 
 function verifyToken(raw) {
@@ -70,18 +74,21 @@ function validatePassword(pw) {
 
 const hashPassword = (pw) => bcrypt.hash(String(pw), 10);
 
-function allowedTabsFor(staff, clinic) {
+// Veritabanındaki _live_session() ile aynı: kolon, boşsa rol varsayılanı
+function allowedTabsFor(staff) {
   if (!staff || staff.role === 'admin') return ALL_TABS;
-  if (Array.isArray(staff.allowed_tabs) && staff.allowed_tabs.length) return staff.allowed_tabs;
-  const meta = clinic?.working_days?.staff_meta?.[staff.id] || clinic?.working_schedule?.staff_meta?.[staff.id];
-  if (Array.isArray(meta?.allowed_tabs) && meta.allowed_tabs.length) return meta.allowed_tabs;
-  return ROLE_DEFAULT_TABS[staff.role] || ROLE_DEFAULT_TABS.therapist;
+  const tabs = Array.isArray(staff.allowed_tabs) && staff.allowed_tabs.length
+    ? staff.allowed_tabs
+    : ROLE_DEFAULT_TABS[staff.role] || ROLE_DEFAULT_TABS.therapist;
+  return tabs.filter((t) => !MANAGER_ONLY_TABS.includes(t));
 }
 
-// Tarayıcıya giden klinik nesnesi: şifre ve personel meta bilgisi çıkarılır
+const maskKey = (key) => (!key || key.startsWith('••••') ? key : `••••${key.slice(-4)}`);
+
+// Tarayıcıya giden klinik nesnesi: şifre, süper admin notu ve WhatsApp anahtarı çıkarılır
 function safeClinic(clinic) {
   if (!clinic) return clinic;
-  const { password, ...rest } = clinic;
+  const { password, notes, whatsapp_api_key, ...rest } = clinic;
   const strip = (j) => {
     if (!j || typeof j !== 'object' || Array.isArray(j) || !j.staff_meta) return j;
     const staff_meta = {};
@@ -91,7 +98,12 @@ function safeClinic(clinic) {
     }
     return { ...j, staff_meta };
   };
-  return { ...rest, working_days: strip(rest.working_days), working_schedule: strip(rest.working_schedule) };
+  return {
+    ...rest,
+    whatsapp_api_key: maskKey(whatsapp_api_key),
+    working_days: strip(rest.working_days),
+    working_schedule: strip(rest.working_schedule)
+  };
 }
 
 /**
@@ -105,7 +117,7 @@ async function authenticate(admin, email, password) {
   const { data: cred, error } = await admin
     .from('app_credentials')
     .select('*')
-    .ilike('email', cleanEmail)
+    .eq('email', cleanEmail)
     .maybeSingle();
   if (error) throw error;
 
@@ -145,7 +157,35 @@ async function authenticate(admin, email, password) {
       return { error: 'Personel hesabınız pasife alınmıştır. Lütfen işletme yöneticinizle görüşün.', status: 403 };
     }
   }
+  await admin.from('app_credentials').update({ last_login_at: new Date().toISOString() }).eq('id', cred.id);
   return { clinic, staff, credential: cred };
+}
+
+/**
+ * Token'ın bugün hâlâ geçerli olduğunu doğrular: işletme açık mı, personel duruyor mu, şifre değişmiş mi?
+ * Aynı kural veritabanında _live_session() içindedir; burası RLS'i atlayan (service role) uçlar için.
+ * Geçerliyse { clinic, staff, credential }, değilse null.
+ */
+async function loadLiveSession(admin, claims) {
+  const staffId = claims.staff_id || null;
+  if (!staffId && claims.app_role !== 'owner') return null;
+  let credQ = admin.from('app_credentials').select('*').eq('clinic_id', claims.clinic_id);
+  credQ = staffId ? credQ.eq('staff_id', staffId) : credQ.is('staff_id', null);
+  const [clinicRes, credRes, staffRes] = await Promise.all([
+    admin.from('clinics').select('*').eq('id', claims.clinic_id).maybeSingle(),
+    credQ.maybeSingle(),
+    staffId ? admin.from('staff').select('*').eq('id', staffId).maybeSingle() : { data: null }
+  ]);
+  const failed = clinicRes.error || credRes.error || staffRes.error;
+  if (failed) throw failed;
+  const clinic = clinicRes.data;
+  const credential = credRes.data;
+  const staff = staffRes.data;
+  if (!clinic || clinic.status === 'pasif' || !credential) return null;
+  if (staffId && (!staff || staff.clinic_id !== clinic.id || staff.is_active === false)) return null;
+  const changedAt = credential.password_changed_at ? new Date(credential.password_changed_at).getTime() : 0;
+  if ((claims.iat || 0) * 1000 < changedAt - 10000) return null; // 10 sn saat farkı payı
+  return { clinic, staff, credential };
 }
 
 // Giriş yanıtı: token + panelin beklediği clinic / activeUser nesneleri
@@ -163,7 +203,7 @@ function buildSession({ clinic, staff }) {
         color: staff.color,
         email: staff.email,
         clinic_id: clinic.id,
-        allowed_tabs: allowedTabsFor(staff, clinic)
+        allowed_tabs: allowedTabsFor(staff)
       }
     : {
         is_owner: true,
@@ -199,11 +239,44 @@ function makeRequireAuth({ supabaseUrl, anonKey }) {
   };
 }
 
+/** RLS'i atlayan uçlardan önce: rol token'dan değil, veritabanındaki güncel kayıttan okunur. */
+const makeRequireLiveSession = (admin) => async function requireLiveSession(req, res, next) {
+  try {
+    const live = await loadLiveSession(admin, req.auth);
+    if (!live) return res.status(401).json({ error: 'Oturumunuz sona erdi. Lütfen tekrar giriş yapın.' });
+    req.live = live;
+    req.auth.app_role = live.staff ? (live.staff.role || 'therapist') : 'owner';
+    next();
+  } catch (err) {
+    console.error('Oturum denetimi:', err.message);
+    res.status(503).json({ error: 'Oturum doğrulanamadı. Lütfen tekrar deneyin.' });
+  }
+};
+
 function requireManager(req, res, next) {
   if (!['owner', 'admin'].includes(req.auth?.app_role)) {
     return res.status(403).json({ error: 'Bu işlem için işletme yöneticisi yetkisi gerekir.' });
   }
   next();
+}
+
+/** Google Authenticator uyumlu 6 haneli kod (RFC 6238, 30 sn, ±1 adım). */
+function verifyTotp(secretBase32, code, now = Date.now()) {
+  const digits = String(code || '').replace(/\D/g, '');
+  if (digits.length !== 6) return false;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const ch of String(secretBase32).toUpperCase().replace(/[^A-Z2-7]/g, '')) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from((bits.match(/.{8}/g) || []).map((b) => parseInt(b, 2)));
+  const step = Math.floor(now / 30000);
+  return [step - 1, step, step + 1].some((n) => {
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(n));
+    const mac = crypto.createHmac('sha1', key).update(counter).digest();
+    const offset = mac[19] & 15;
+    const value = String((mac.readUInt32BE(offset) & 0x7fffffff) % 1000000).padStart(6, '0');
+    return crypto.timingSafeEqual(Buffer.from(value), Buffer.from(digits));
+  });
 }
 
 /** İşletme sahibi veya personel için giriş bilgisini oluşturur / günceller. */
@@ -214,7 +287,7 @@ async function upsertCredential(admin, { clinicId, staffId = null, email, passwo
   if (pwErr) throw Object.assign(new Error(pwErr), { status: 400 });
 
   // Aynı e-posta başka bir hesapta kullanılıyor mu?
-  const { data: clash } = await admin.from('app_credentials').select('id, clinic_id, staff_id').ilike('email', cleanEmail).maybeSingle();
+  const { data: clash } = await admin.from('app_credentials').select('id, clinic_id, staff_id').eq('email', cleanEmail).maybeSingle();
   let existingQ = admin.from('app_credentials').select('id').eq('clinic_id', clinicId);
   existingQ = staffId ? existingQ.eq('staff_id', staffId) : existingQ.is('staff_id', null);
   const { data: existing } = await existingQ.maybeSingle();
@@ -250,6 +323,8 @@ module.exports = {
   buildSession,
   safeClinic,
   makeRequireAuth,
+  makeRequireLiveSession,
+  verifyTotp,
   requireManager,
   upsertCredential
 };

@@ -22,6 +22,9 @@ export const TIME_OPTIONS = [
 // Kapanış gece yarısı olabilir (halı saha); 24:00 yalnızca bitiş saatidir
 export const END_TIME_OPTIONS = [...TIME_OPTIONS, '24:00'];
 
+// Eski kayıtlarda gece yarısı kapanışı 23:59 yazılı; 23:00-24:00 randevusu sığsın
+const closingTime = (end) => (end === '23:59' ? '24:00' : end);
+
 export function getClinicSchedule(clinic) {
   const settings = getClinicSettings(clinic);
   const activeDays = Array.isArray(settings.active_days) ? settings.active_days : null;
@@ -37,7 +40,7 @@ export function getClinicSchedule(clinic) {
     return {
       ...base,
       active_days: activeDays || Object.keys(settings.days).filter(k => settings.days[k]?.active),
-      days: settings.days
+      days: Object.fromEntries(Object.entries(settings.days).map(([k, d]) => [k, d && { ...d, end: closingTime(d.end) }]))
     };
   }
 
@@ -46,7 +49,7 @@ export function getClinicSchedule(clinic) {
   const isLegacy = !settings.sector_type;
   const open = activeDays || ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
   const start = clinic?.work_start_time || '08:00';
-  const end = clinic?.work_end_time || '20:00';
+  const end = closingTime(clinic?.work_end_time) || '20:00';
 
   const days = {};
   ALL_DAYS.forEach(d => {

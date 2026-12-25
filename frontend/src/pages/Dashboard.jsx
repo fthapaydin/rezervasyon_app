@@ -1,3 +1,4 @@
+import { canSeeMoney } from '../lib/rbacUtils';
 import { useState, useEffect } from 'react';
 import { bookingUrlFor } from '../lib/bookingUrl';
 import {
@@ -13,7 +14,7 @@ import { supabase } from '../lib/supabase';
 import { useToast } from '../components/ui/Toast';
 import { listDebtors, sumPayments } from '../lib/balance';
 
-export default function Dashboard({ clinic, patients, sessions, payments, onPatientClick, setActiveTab, requests = [], onNavigateToRequests }) {
+export default function Dashboard({ clinic, activeUser, patients, sessions, payments, onPatientClick, setActiveTab, requests = [], onNavigateToRequests }) {
   const sector = getClinicSectorConfig(clinic);
   const lc = (t) => (t || '').toLocaleLowerCase('tr-TR');
   const { toast } = useToast();
@@ -63,7 +64,7 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
 
   // Deneme süresi hesaplama
   const trialEndsIso = clinic?.trial_ends_at || getClinicSettings(clinic).trial_ends_at || null;
-  const isTrialClinic = !clinic?.is_demo_sandbox && (clinic?.status === 'deneme' || Boolean(trialEndsIso));
+  const isTrialClinic = !clinic?.is_demo_sandbox && clinic?.status === 'deneme';
   const remainingTrialDays = (() => {
     if (!trialEndsIso) return 14;
     const diff = Math.ceil((new Date(trialEndsIso).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
@@ -106,7 +107,7 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
   const showOnboardingCard = !clinic?.is_demo_sandbox && !dismissOnboarding && (patients.length === 0 || sessions.length === 0);
   const completedSteps = 1 + (patients.length > 0 ? 1 : 0) + (sessions.length > 0 ? 1 : 0);
 
-  const paymentsOn = isModuleEnabled(clinic, 'payments');
+  const paymentsOn = canSeeMoney(clinic, activeUser);
   const stats = [
     {
       label: `Toplam ${sector.clientSingular}`,

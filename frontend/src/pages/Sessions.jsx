@@ -155,13 +155,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     const allTherapists = staff.filter(s => s.role === 'therapist' || s.role === 'admin');
     if (!treatmentId) return allTherapists;
     const tr = treatments.find(t => t.id === treatmentId);
-    const assignedIds = getTreatmentAssignedStaff(tr, clinic);
+    const assignedIds = getTreatmentAssignedStaff(tr);
     if (!assignedIds || assignedIds.length === 0) {
       return allTherapists;
     }
     const matched = staff.filter(s => assignedIds.includes(s.id));
     return matched.length > 0 ? matched : allTherapists;
-  }, [staff, treatments, clinic]);
+  }, [staff, treatments]);
 
   const [modalMode, setModalMode] = useState(null);
   const [formData, setFormData] = useState({ patient_id: '', treatment_id: '', therapist_id: '', session_date: '', session_time: '', notes: '', location_type: 'klinik' });

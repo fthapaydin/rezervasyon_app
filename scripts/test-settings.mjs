@@ -11,6 +11,7 @@ import {
 import { findConflict, freeStaff, slotRange, splitConflicts } from '../shared/conflictUtils.js';
 import { MESSAGE_TYPES, renderMessage } from '../shared/messageUtils.js';
 import { clientBalance, listDebtors, sessionDue } from '../frontend/src/lib/balance.js';
+import { changeAssignment, givesTreatment } from '../frontend/src/lib/assignments.js';
 import { buildCsv } from '../frontend/src/lib/excelExport.js';
 import { encodeSessionNotes, getClinicLocations, getSessionLocation } from '../shared/sessionLocationUtils.js';
 
@@ -181,4 +182,26 @@ test('her sektör şablonu eksiksiz', () => {
     const modules = getClinicModules({ working_days: { sector_type: s.id } });
     assert.deepEqual(Object.keys(modules).sort(), MODULES.map((m) => m.key).sort());
   }
+});
+
+test('gece yarısı kapanan işletmede son saat dolu saat aralığına sığar', () => {
+  for (const clinic of [
+    { work_start_time: '10:00', work_end_time: '23:59', working_days: { sector_type: 'hali_saha' } },
+    { working_days: { sector_type: 'hali_saha', break_enabled: false, days: { Cum: { active: true, start: '10:00', end: '23:59' } } } }
+  ]) {
+    const schedule = getClinicSchedule(clinic);
+    assert.equal(fitsWorkingHours('Cum', '23:00', 60, schedule), true);
+    assert.equal(fitsWorkingHours('Cum', '23:30', 60, schedule), false);
+  }
+});
+
+test('yeni personel herkese açık hizmeti tekeline almaz', () => {
+  const team = [{ id: 'a', role: 'admin' }, { id: 'b', role: 'therapist' }, { id: 's', role: 'secretary' }, { id: 'yeni', role: 'therapist' }];
+  const open = { assigned_staff_ids: [] };
+  assert.equal(givesTreatment(open, 'yeni', team), true);
+  assert.equal(changeAssignment(open, 'yeni', true, team), null);
+  assert.deepEqual(changeAssignment(open, 'yeni', false, team), { ids: ['a', 'b'] });
+  assert.deepEqual(changeAssignment({ assigned_staff_ids: ['a'] }, 'yeni', true, team), { ids: ['a', 'yeni'] });
+  assert.deepEqual(changeAssignment({ assigned_staff_ids: ['a'] }, 'a', false, team), { blocked: true });
+  assert.equal(givesTreatment({ assigned_staff_ids: ['ayrilan'] }, 'b', team), true);
 });

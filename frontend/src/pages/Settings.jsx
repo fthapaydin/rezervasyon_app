@@ -3,6 +3,8 @@ import axios from 'axios';
 import { supabase } from '../lib/supabase';
 import { TURKEY_CITIES } from '../lib/turkeyCities';
 import { API_URL } from '../lib/api';
+import { storeSession } from '../lib/session';
+import { errorText } from '../lib/dbErrors';
 import { 
   Settings as SettingsIcon, Building2, Palette, Clock, MessageSquare, Save, CheckCircle2, MapPin,
   Coffee, Calendar, Copy, Sparkles, Check, Eye, EyeOff, Lock, KeyRound, Plus, Trash2, Layers, Sliders
@@ -60,7 +62,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
     owner_name: clinic?.owner_name || '',
     phone: clinic?.phone || '',
     city: clinic?.city || 'İstanbul',
-    district: clinic?.district || 'Kadıköy',
+    district: clinic?.district || '',
     address: clinic?.address || '',
     logo_url: clinic?.logo_url || '',
     theme_color: clinic?.theme_color || '#059669',
@@ -122,7 +124,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         );
       }
     } catch (err) {
-      toast.error(err.message || 'Örnek hizmetler eklenirken hata oluştu.', 'Hata');
+      toast.error(errorText(err, 'Örnek hizmetler eklenemedi.'), 'Hata');
     } finally {
       setLoadingSampleServices(false);
     }
@@ -181,16 +183,13 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         return;
       }
       // Şifre backend'de mevcut şifre doğrulanarak bcrypt ile güncellenir
-      try {
-        await axios.put(`${API_URL}/auth/password`, { current_password: passData.current, new_password: passData.newPass });
-      } catch (apiErr) {
-        throw new Error(apiErr.response?.data?.error || 'Şifre güncellenemedi.');
-      }
+      const { data } = await axios.put(`${API_URL}/auth/password`, { current_password: passData.current, new_password: passData.newPass });
+      storeSession(data); // eski oturumlar düşer; bu cihaz yeni oturumla devam eder
       toast.success('Giriş şifreniz başarıyla güncellendi.', 'Şifre Değiştirildi');
       setPassData({ current: '', newPass: '', confirm: '' });
     } catch (err) {
       console.error(err);
-      toast.error(err.message || 'Şifre güncellenirken bir hata oluştu.', 'Hata');
+      toast.error(errorText(err, 'Şifre güncellenemedi.'), 'Hata');
     } finally {
       setPassLoading(false);
     }
@@ -199,11 +198,10 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
   const selectedCityObj = TURKEY_CITIES.find((c) => c.name === formData.city) || TURKEY_CITIES[0];
 
   const handleCityChange = (cityName) => {
-    const cityObj = TURKEY_CITIES.find((c) => c.name === cityName);
     setFormData((prev) => ({
       ...prev,
       city: cityName,
-      district: cityObj?.districts[0] || 'Merkez',
+      district: '',
     }));
   };
 
@@ -305,19 +303,15 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         .select()
         .single();
 
-      if (error) {
-        // Doğrudan güncelleme olmazsa backend üzerinden dene (aynı ayar nesnesiyle; modüller ve sektör kaybolmasın)
-        const res = await axios.put(`${API_URL}/clinics/${clinic.id}`, payload);
-        onClinicUpdated({ ...res.data, working_days: fullSchedule });
-      } else if (data) {
-        onClinicUpdated(data);
-      }
+      if (error) throw error;
+      onClinicUpdated(data);
+      setFormData((prev) => ({ ...prev, whatsapp_api_key: data.whatsapp_api_key || '' }));
 
       setSavedSuccess(true);
       toast.success('Ayarlar kaydedildi.');
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err) {
-      toast.error(err.message || 'Ayarlar kaydedilirken hata oluştu.', 'Hata');
+      toast.error(errorText(err, 'Ayarlar kaydedilemedi.'), 'Hata');
     } finally {
       setSaving(false);
     }
@@ -645,13 +639,14 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
           </div>
 
           <div>
-            <label className="block text-[12px] font-semibold text-gray-600 mb-1">İlçe *</label>
+            <label className="block text-[12px] font-semibold text-gray-600 mb-1">İlçe</label>
             <select
               value={formData.district}
               onChange={(e) => setFormData({ ...formData, district: e.target.value })}
               className="input-field bg-white"
             >
-              {selectedCityObj.districts.map((d) => (
+              <option value="">Seçin</option>
+              {(formData.district && !selectedCityObj.districts.includes(formData.district) ? [formData.district, ...selectedCityObj.districts] : selectedCityObj.districts).map((d) => (
                 <option key={d} value={d}>{d}</option>
               ))}
             </select>
@@ -1033,6 +1028,8 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
                     type={showWhatsappToken ? 'text' : 'password'}
                     placeholder="EAAG..."
                     value={formData.whatsapp_api_key}
+                    onFocus={(e) => e.target.select()}
+                    autoComplete="off"
                     onChange={(e) => setFormData({ ...formData, whatsapp_api_key: e.target.value })}
                     className="input-field font-mono pr-9"
                   />
@@ -1045,6 +1042,9 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
                     {showWhatsappToken ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
                 </div>
+                {formData.whatsapp_api_key.startsWith('••••') && (
+                  <p className="mt-1 text-[12px] text-gray-500">Kayıtlı anahtar gösterilmez. Değiştirmek için yenisini yapıştırın.</p>
+                )}
               </div>
 
               <div>

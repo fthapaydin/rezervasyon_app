@@ -277,5 +277,137 @@ ok(true, 'çakışma migration iki kez hatasız çalışıyor');
   ok(own.code === 'client_busy', 'site: müşterinin kendi randevusuyla çakışan talep alınmıyor ' + own.code);
 }
 
+// --- Migration 20261225_02 (yetki ve gizlilik) ---
+await q(`update clinics set notes='gizli not', whatsapp_api_key='EAAGgizlianahtar1234' where id=$1`, [B]);
+await q(`update clinics set working_days = jsonb_build_object('demo_requests', '[{"contact_name":"Eski Talep","clinic_name":"Eski","phone":"0555","created_at":"2026-01-02T10:00:00Z"}]'::jsonb) where id=$1`, [A]);
+await q(`update clinics set working_days = working_days || jsonb_build_object('staff_meta', jsonb_build_object($2::text, '{"allowed_tabs":["payments"]}'::jsonb), 'treatment_staff', jsonb_build_object($3::text, jsonb_build_array($2::text))) where id=$1`, [B, SB1, TB]);
+await db.exec(fs.readFileSync(MIG + '/20261225_02_yetki_ve_gizlilik.sql', 'utf8'));
+ok((await q(`select allowed_tabs t from staff where id=$1`, [SB1]))[0].t?.[0] === 'payments'
+  && (await q(`select assigned_staff_ids t from treatments where id=$1`, [TB]))[0].t?.[0] === SB1
+  && !(await q(`select working_days ? 'staff_meta' v from clinics where id=$1`, [B]))[0].v, 'eski yetki ve atama kopyaları kolona taşındı');
+await db.exec(fs.readFileSync(MIG + '/20261225_02_yetki_ve_gizlilik.sql', 'utf8'));
+ok(true, 'yetki migration iki kez hatasız çalışıyor');
+{
+  const now = Math.floor(Date.now() / 1000) + 5;
+  const mkStaff = async (name, role, tabs) => {
+    const id = (await q(`insert into staff (clinic_id,full_name,email,role,allowed_tabs) values ($1,$2,$3,$4,$5) returning id`, [B, name, name + '@b.com', role, tabs && JSON.stringify(tabs)]))[0].id;
+    await q(`insert into app_credentials (clinic_id,staff_id,email,password_hash) values ($1,$2,$3,'x')`, [B, id, name + '@b.com']);
+    return { id, jwt: { role: 'authenticated', clinic_id: B, staff_id: id, app_role: role, iat: now } };
+  };
+  const owner = { role: 'authenticated', clinic_id: B, app_role: 'owner', iat: now };
+  const superJwt = { role: 'authenticated', app_role: 'superadmin', email: 'admin@test.com', iat: now };
+  const sec = await mkStaff('sekreter', 'secretary', ['sessions', 'requests', 'patients']);
+  const cash = await mkStaff('kasa', 'secretary', ['payments']);
+  const count = async (t) => { const r = await tryQ(`select * from ${t}`); return r.err ? -1 : r.rows.length; };
+  const changed = async (sql) => { const r = await tryQ(sql); return !r.err && r.rows.length > 0; };
+
+  // 2. bölüm yetkileri
+  await as('authenticated', owner, async () => {
+    ok(await count('payments') > 0 && await count('patients') > 0, 'sahip ödemeleri ve müşterileri görüyor');
+  });
+  const paidId = 'e2222222-2222-2222-2222-222222222222';
+  await as('authenticated', sec.jwt, async () => {
+    ok(await count('payments') === 0, 'ödeme yetkisi olmayan ödemeleri okuyamıyor');
+    ok(!await changed(`insert into payments (patient_id,amount,payment_method) values ('${paidId}',1,'nakit') returning id`), 'ödeme yetkisi olmayan ödeme ekleyemiyor');
+    ok(!await changed(`update treatments set price=1 returning id`), 'hizmet yetkisi olmayan fiyat değiştiremiyor');
+    ok(await count('patients') > 0 && await count('treatments') > 0, 'takvim için gereken adları görüyor');
+    ok(await changed(`update patients set notes='x' where id='${paidId}' returning id`), 'müşteri yetkisi olan müşteriyi düzenliyor');
+    ok(!await changed(`delete from patients where id='${paidId}' returning id`), 'ödeme yetkisi olmayan, tahsilatı olan müşteriyi silemiyor');
+    ok(!await changed(`update staff set role='admin' where id='${sec.id}' returning id`), 'personel kendini yönetici yapamıyor');
+    ok(!await changed(`update clinics set name='x' returning id`), 'personel ayarları değiştiremiyor');
+  });
+  await as('authenticated', cash.jwt, async () => {
+    ok(await count('payments') > 0, 'ödeme yetkisi olan ödemeleri görüyor');
+    ok(!await changed(`update sessions set notes='x' returning id`), 'takvim yetkisi olmayan randevu değiştiremiyor');
+  });
+
+  // 1. canlı oturum
+  const sees = (jwt) => as('authenticated', jwt, async () => (await count('patients')) > 0);
+  await q(`update staff set is_active=false where id=$1`, [sec.id]);
+  ok(!await sees(sec.jwt), 'kapatılan personelin açık oturumu düşüyor');
+  await q(`update staff set is_active=true where id=$1`, [sec.id]);
+  ok(await sees(sec.jwt), 'yeniden açılınca çalışıyor');
+  ok(!await sees({ ...sec.jwt, iat: now - 3600 }), 'şifre değişiminden önceki oturum geçersiz');
+  ok(!await sees({ role: 'authenticated', clinic_id: B, app_role: 'admin', iat: now }), 'staff_id taşımayan personel token’ı geçersiz');
+  await q(`update clinics set status='pasif' where id=$1`, [B]);
+  ok(!await sees(owner), 'pasif işletmenin açık oturumu düşüyor');
+  ok((await as('anon', {}, () => q(`select public_get_clinic('berber-b') j`)))[0].j === null, 'pasif işletmenin randevu sayfası kapalı');
+  await q(`update clinics set status='deneme' where id=$1`, [B]);
+  ok((await q(`select trial_ends_at > now() + interval '13 days' v from clinics where id=$1`, [B]))[0].v, 'denemeye alınan işletmeye bitiş tarihi yazılıyor');
+  await as('authenticated', owner, () => tryQ(`update clinics set trial_ends_at='2040-01-01', notes='sahte'`));
+  ok((await q(`select trial_ends_at < now() + interval '15 days' and notes is null v from clinics where id=$1`, [B]))[0].v, 'işletme deneme süresini uzatamıyor');
+  await q(`update clinics set status='aktif' where id=$1`, [B]);
+  ok((await q(`select trial_ends_at v from clinics where id=$1`, [B]))[0].v === null, 'abonelik başlayınca deneme tarihi kalkıyor');
+
+  // 3-4. gizli alanlar
+  await as('authenticated', owner, async () => {
+    const row = JSON.stringify((await tryQ(`select * from clinics`)).rows);
+    ok(!row.includes('gizli') && row.includes('••••1234'), 'işletme süper admin notunu göremiyor, anahtar maskeli');
+    ok(!!(await tryQ(`select * from clinic_private`)).err, 'işletme kapalı tabloyu okuyamıyor');
+    await tryQ(`update clinics set name='Berber B3', whatsapp_api_key='••••1234'`);
+  });
+  ok((await q(`select whatsapp_api_key k from clinic_private where clinic_id=$1`, [B]))[0].k === 'EAAGgizlianahtar1234', 'maske geri yazılınca anahtar bozulmuyor');
+  await as('authenticated', owner, () => tryQ(`update clinics set whatsapp_api_key=''`));
+  ok((await q(`select whatsapp_api_key k from clinic_private where clinic_id=$1`, [B]))[0].k === null, 'anahtar silinebiliyor');
+  await as('authenticated', superJwt, async () => {
+    ok(await count('patients') === 0 && await count('payments') === 0 && await count('sessions') === 0, 'süper admin müşteri, randevu ve ödeme kaydı okuyamıyor');
+    ok((await tryQ(`select admin_notes from clinic_private where clinic_id='${B}'`)).rows?.[0]?.admin_notes === 'gizli not', 'süper admin kendi notunu görüyor');
+    ok(!!(await tryQ(`select whatsapp_api_key from clinic_private`)).err, 'süper admin WhatsApp anahtarını okuyamıyor');
+    const ov = (await tryQ(`select admin_overview() j`)).rows?.[0]?.j;
+    ok(ov?.patient_count > 0 && ov.clinics[B].staff >= 3, 'süper admin sayıları görüyor');
+    ok(await changed(`update clinics set plan='premium', email='yeni-sahip@x.com', notes='' where id='${B}' returning id`), 'süper admin paketi ve e-postayı değiştiriyor');
+    const log = (await tryQ(`select * from admin_audit_log order by id desc limit 1`)).rows[0];
+    ok(log.actor === 'admin@test.com' && log.detail.plan?.[1] === 'premium', 'değişiklik işlem geçmişine yazılıyor');
+    ok(!await changed(`delete from admin_audit_log returning id`), 'işlem geçmişi silinemiyor');
+    ok(!!(await tryQ(`update clinics set email='demo@fizyotim.com' where id='${B}' returning id`)).err, 'başkasının giriş e-postası verilemiyor');
+  });
+  ok((await q(`select email from app_credentials where clinic_id=$1 and staff_id is null`, [B]))[0].email === 'yeni-sahip@x.com', 'işletme e-postası değişince giriş e-postası da değişiyor');
+  ok((await q(`select admin_notes n from clinic_private where clinic_id=$1`, [B]))[0].n === null, 'süper admin notu silinebiliyor');
+  ok(!!(await as('authenticated', owner, () => tryQ(`select admin_overview()`))).err, 'işletme platform sayılarını göremiyor');
+  ok(await as('authenticated', owner, () => count('admin_audit_log')) === 0, 'işletme işlem geçmişini göremiyor');
+
+  // 5. işletmeler arası bağ
+  await as('authenticated', owner, async () => {
+    ok(/cross_clinic/.test((await tryQ(`insert into sessions (patient_id,session_date,session_time) values ('e1111111-1111-1111-1111-111111111111',current_date+40,'10:00')`)).err || ''), 'başka işletmenin müşterisine randevu yazılamıyor');
+    ok(/cross_clinic/.test((await tryQ(`insert into session_requests (patient_id,therapist_id,requested_date,requested_time) values ('${paidId}','${SA1}',current_date+40,'10:00')`)).err || ''), 'başka işletmenin personeline talep yazılamıyor');
+    ok(/cross_clinic/.test((await tryQ(`insert into payments (session_id,amount,payment_method) values ('f1111111-1111-1111-1111-111111111111',1,'nakit')`)).err || ''), 'başka işletmenin randevusuna ödeme yazılamıyor');
+  });
+  const s1 = (await q(`insert into sessions (clinic_id,patient_id,session_date,session_time) values ($1,$2,current_date+50,'10:00') returning id`, [B, paidId]))[0].id;
+  await q(`insert into payments (clinic_id,patient_id,session_id,amount,payment_method) values ($1,$2,$3,777,'nakit')`, [B, paidId, s1]);
+  await q(`delete from sessions where id=$1`, [s1]);
+  ok((await q(`select session_id from payments where amount=777`))[0]?.session_id === null, 'randevu silinince tahsilat kaydı kalıyor');
+
+  // 6. herkese açık uçlar
+  await q(`update clinics set working_days = working_days || '{"staff_meta":{},"message_templates":{"a":"b"},"trial_ends_at":"x","slot_interval":30}' where id=$1`, [B]);
+  const ip = (addr, fn) => as('anon', {}, async () => {
+    await q(`select set_config('request.headers', $1, false)`, [JSON.stringify({ 'cf-connecting-ip': addr })]);
+    try { return await fn(); } finally { await q(`select set_config('request.headers', '', false)`); }
+  });
+  const pub = (await ip('9.9.9.9', () => q(`select public_get_clinic('berber-b') j`)))[0].j;
+  ok(!['email', 'plan', 'owner_name', 'status'].some((k) => k in pub), 'randevu sitesine e-posta, paket ve yetkili adı gitmiyor');
+  ok(pub.working_days.slot_interval === 30 && !['staff_meta', 'message_templates', 'trial_ends_at', 'tenant_treatment_ids'].some((k) => k in pub.working_days), 'ayarlardan yalnızca gerekenler dönüyor ' + Object.keys(pub.working_days));
+  const look = () => q(`select public_lookup_by_phone($1,'05334445566') j`, [B]).then((r) => r[0].j);
+  let last; await ip('1.1.1.1', async () => { for (let i = 0; i < 31; i++) last = await look(); });
+  ok(last.code === 'rate_limited', 'aynı adresten çok sayıda telefon sorgusu durduruluyor');
+  ok((await ip('2.2.2.2', look)).found, 'başka adres etkilenmiyor');
+  const demo = () => tryQ(`insert into demo_requests (full_name,clinic_name,phone,notes) values ('a','b','1',repeat('x',9000))`);
+  let d; await ip('3.3.3.3', async () => { for (let i = 0; i < 6; i++) d = await demo(); });
+  ok(/rate_limited/.test(d.err || ''), 'tanıtım formu art arda doldurulamıyor');
+  ok((await q(`select max(length(notes)) n from demo_requests`))[0].n <= 2000, 'uzun metin kısaltılıyor');
+  const day = (await q(`select (current_date+60)::text d`))[0].d;
+  let code; await ip('4.4.4.4', async () => {
+    for (let i = 0; i < 22 && !code; i++) code = (await tryQ(`select public_create_booking_request('${B}','Bot','05${String(410000000 + i)}',null,null,'${day}'::date + ${i},'10:00') j`)).err;
+  });
+  ok(/rate_limited/.test(code || ''), 'aynı adresten seri randevu talebi durduruluyor');
+  ok((await q(`select count(*)::int n from patients where full_name='Bot'`))[0].n === 20, 'reddedilen talebin müşteri kaydı kalmıyor');
+  ok((await q(`select count(*)::int n from demo_requests where full_name='Eski Talep'`))[0].n === 1, 'ayarlardaki eski talep tabloya bir kez taşındı');
+  ok(!!(await as('anon', {}, () => tryQ(`select _rate_ok('x',1,interval '1 hour')`))).err, 'sınır sayacı dışarıdan çağrılamıyor');
+
+  // Süper admin silmesi
+  await as('authenticated', superJwt, () => tryQ(`delete from clinics where id='${B}'`));
+  ok((await q(`select count(*)::int n from patients where clinic_id=$1`, [B]))[0].n === 0, 'işletme silinince kayıtları da siliniyor');
+  ok((await q(`select action a from admin_audit_log order by id desc limit 1`))[0].a === 'silme', 'silme işlem geçmişinde kalıyor');
+}
+
 console.log(fails ? `\n${fails} TEST BAŞARISIZ` : '\nTÜM TESTLER GEÇTİ');
 process.exit(fails ? 1 : 0);

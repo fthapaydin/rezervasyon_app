@@ -1,13 +1,13 @@
-import { getClinicSettings } from './sectorUtils';
-import { supabase } from './supabase';
+import { isModuleEnabled } from './sectorUtils';
 
 export const DEFAULT_ADMIN_TABS = [
   'dashboard', 'requests', 'sessions', 'patients', 'treatments', 'staff', 'payments', 'reports', 'settings'
 ];
-
 export const DEFAULT_THERAPIST_TABS = ['sessions', 'patients', 'requests'];
-
 export const DEFAULT_SECRETARY_TABS = ['sessions', 'requests', 'patients'];
+
+/** Ekip ve ayarlar yalnızca sahip / yönetici rolünde açılır; veritabanı da başkasına yazdırmaz. */
+export const MANAGER_ONLY_TABS = ['staff', 'settings'];
 
 export function getDefaultTabsForRole(role) {
   if (role === 'admin') return [...DEFAULT_ADMIN_TABS];
@@ -15,104 +15,26 @@ export function getDefaultTabsForRole(role) {
   return [...DEFAULT_THERAPIST_TABS];
 }
 
-export function getStaffAllowedTabs(staffMember, clinic) {
-  if (!staffMember) return DEFAULT_ADMIN_TABS;
-  if (staffMember.role === 'admin') return DEFAULT_ADMIN_TABS;
-  if (Array.isArray(staffMember.allowed_tabs) && staffMember.allowed_tabs.length > 0) {
-    return staffMember.allowed_tabs;
-  }
-  const meta = getClinicSettings(clinic).staff_meta?.[staffMember.id];
-  if (Array.isArray(meta?.allowed_tabs) && meta.allowed_tabs.length > 0) {
-    return meta.allowed_tabs;
-  }
-  try {
-    const local = localStorage.getItem(`fizyo_staff_tabs_${staffMember.id}`);
-    if (local) {
-      const parsed = JSON.parse(local);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {}
-  return getDefaultTabsForRole(staffMember.role);
+/** Personelin açabildiği bölümler: staff.allowed_tabs, boşsa rolün varsayılanı. */
+export function getStaffAllowedTabs(staffMember) {
+  if (!staffMember || staffMember.role === 'admin') return DEFAULT_ADMIN_TABS;
+  const own = Array.isArray(staffMember.allowed_tabs) && staffMember.allowed_tabs.length > 0
+    ? staffMember.allowed_tabs
+    : getDefaultTabsForRole(staffMember.role);
+  return own.filter((t) => !MANAGER_ONLY_TABS.includes(t));
 }
 
-export function getTreatmentAssignedStaff(treatment, clinic) {
-  if (!treatment) return [];
-  if (Array.isArray(treatment.assigned_staff_ids) && treatment.assigned_staff_ids.length > 0) {
-    return treatment.assigned_staff_ids;
-  }
-  const meta = getClinicSettings(clinic).treatment_staff?.[treatment.id];
-  if (Array.isArray(meta) && meta.length > 0) {
-    return meta;
-  }
-  try {
-    const local = localStorage.getItem(`fizyo_treat_staff_${treatment.id}`);
-    if (local) {
-      const parsed = JSON.parse(local);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {}
-  return [];
+/**
+ * Tutarlar gösterilsin mi? Ödeme bölümü açık ve kullanıcı ödemeleri okuyabiliyor olmalı.
+ * Yetkisi olmayana veritabanı ödeme satırı döndürmez; tutar gösterilseydi herkes borçlu görünürdü.
+ */
+export function canSeeMoney(clinic, activeUser) {
+  if (!isModuleEnabled(clinic, 'payments')) return false;
+  if (!activeUser || activeUser.role === 'admin' || !Array.isArray(activeUser.allowed_tabs)) return true;
+  return activeUser.allowed_tabs.some((t) => t === 'payments' || t === 'reports');
 }
 
-// Personel sekme yetkilerini clinic.working_days JSONB'sine yazar.
-// Şifreler burada TUTULMAZ: backend /staff/:id/password ile bcrypt olarak saklanır.
-export async function syncStaffMetaToClinic(clinic, staffId, { allowed_tabs }) {
-  if (!clinic?.id || !staffId) return;
-
-  try {
-    // LocalStorage fallback
-    if (allowed_tabs) localStorage.setItem(`fizyo_staff_tabs_${staffId}`, JSON.stringify(allowed_tabs));
-
-    // Update clinic.working_days on Supabase
-    const currentWd = getClinicSettings(clinic);
-
-    if (!currentWd.staff_meta) currentWd.staff_meta = {};
-    currentWd.staff_meta[staffId] = {
-      ...(currentWd.staff_meta[staffId] || {}),
-      ...(allowed_tabs ? { allowed_tabs } : {})
-    };
-
-    clinic.working_days = currentWd;
-    localStorage.setItem('fizyo_clinic', JSON.stringify(clinic));
-
-    await supabase
-      .from('clinics')
-      .update({ working_days: currentWd })
-      .eq('id', clinic.id);
-  } catch (err) {
-    console.warn('syncStaffMetaToClinic warning:', err);
-  }
-}
-
-// Persist treatment assigned staff to clinic.working_days JSONB
-export async function syncTreatmentStaffToClinic(clinic, treatmentId, assignedStaffIds) {
-  if (!clinic?.id || !treatmentId) return;
-
-  try {
-    localStorage.setItem(`fizyo_treat_staff_${treatmentId}`, JSON.stringify(assignedStaffIds));
-
-    const currentWd = getClinicSettings(clinic);
-
-    if (!currentWd.treatment_staff) currentWd.treatment_staff = {};
-    currentWd.treatment_staff[treatmentId] = assignedStaffIds;
-
-    clinic.working_days = currentWd;
-    localStorage.setItem('fizyo_clinic', JSON.stringify(clinic));
-
-    await supabase
-      .from('clinics')
-      .update({ working_days: currentWd })
-      .eq('id', clinic.id);
-  } catch (err) {
-    console.warn('syncTreatmentStaffToClinic warning:', err);
-  }
-}
-
-// Get treatments assigned to a specific staff member
-export function getStaffAssignedTreatments(staffId, treatments = [], clinic = null) {
-  if (!staffId || !Array.isArray(treatments)) return [];
-  return treatments.filter(t => {
-    const assignedStaff = getTreatmentAssignedStaff(t, clinic);
-    return assignedStaff.includes(staffId);
-  });
+/** Hizmeti veren kişiler. Boş liste: herkes verebilir. */
+export function getTreatmentAssignedStaff(treatment) {
+  return Array.isArray(treatment?.assigned_staff_ids) ? treatment.assigned_staff_ids : [];
 }

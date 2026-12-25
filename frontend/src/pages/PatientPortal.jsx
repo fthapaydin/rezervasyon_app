@@ -74,6 +74,10 @@ export default function PatientPortal() {
     setLoading(true);
     try {
       const { data, error: rpcErr } = await supabase.rpc('public_lookup_by_phone', { p_clinic_id: clinic.id, p_phone: cleaned });
+      if (data?.code === 'rate_limited') {
+        setError('Çok fazla sorgu yapıldı. Lütfen biraz sonra tekrar deneyin.');
+        return;
+      }
       if (rpcErr || !data?.found) throw new Error('Not found');
       const completed = (data.sessions || []).filter(s => s.status === 'tamamlandi').length;
       setPatient({ full_name: data.masked_name || 'Danışan', phone: cleaned, completed_sessions: completed });
@@ -105,7 +109,7 @@ export default function PatientPortal() {
         p_notes: form.notes || null,
         p_complaint: null
       });
-      if (rpcErr) throw rpcErr;
+      if (rpcErr) throw new Error(/rate_limited/.test(rpcErr.message) ? 'Kısa sürede çok fazla talep gönderildi. Lütfen daha sonra tekrar deneyin.' : 'Talep gönderilemedi. Lütfen tekrar deneyin.');
       if (!data?.ok) throw new Error(RPC_ERRORS[data?.code] || 'Talep oluşturulamadı.');
       setStep('success');
     } catch (err) {

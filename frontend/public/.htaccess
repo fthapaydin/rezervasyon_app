@@ -40,8 +40,12 @@ ErrorDocument 404 /404.html
 <IfModule mod_headers.c>
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "SAMEORIGIN"
-  Header always set X-XSS-Protection "1; mode=block"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+  # Bir yıl boyunca yalnızca HTTPS (tarayıcı bunu yalnızca HTTPS yanıtında dikkate alır)
+  Header always set Strict-Transport-Security "max-age=31536000"
+  # Oturum anahtarı tarayıcıda durduğu için yalnızca kendi dosyalarımızdaki kod çalışır.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https: wss:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 </IfModule>
 
 # 6. GZIP / Deflate Sıkıştırma (Performans & Hızlı Yükleme)

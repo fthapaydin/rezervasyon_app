@@ -10,6 +10,7 @@ import QRCodeModal from '../QRCodeModal';
 import { useToast } from '../ui/Toast';
 import { playNotificationSound } from '../../lib/notificationSound';
 import { API_URL } from '../../lib/api';
+import { storeSession } from '../../lib/session';
 import { getClinicSectorConfig } from '../../lib/sectorUtils';
 
 
@@ -140,7 +141,7 @@ export default function Header({
             <button
               type="button"
               onClick={onNavigateToRequests}
-              className="h-9 px-3 mr-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[13px] font-medium flex items-center gap-2 cursor-pointer transition-colors"
+              className="h-9 px-3 mr-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 whitespace-nowrap text-[13px] font-medium flex items-center gap-2 cursor-pointer transition-colors"
               title="Onay bekleyen randevu talepleri"
             >
               <Bell size={14} />
@@ -159,7 +160,7 @@ export default function Header({
                 }`}
               >
                 <Globe size={14} className="text-gray-400" />
-                <span className="hidden md:inline">Randevu sayfası</span>
+                <span className="hidden xl:inline whitespace-nowrap">Randevu sayfası</span>
                 <ChevronDown size={14} className="text-gray-400" />
               </button>
               {openMenu === 'booking' && (
@@ -288,7 +289,8 @@ function PasswordModal({ isDemo, userName, onClose, toast }) {
     }
     setSubmitting(true);
     try {
-      await axios.put(`${API_URL}/auth/password`, { current_password: form.current, new_password: form.next });
+      const { data } = await axios.put(`${API_URL}/auth/password`, { current_password: form.current, new_password: form.next });
+      storeSession(data); // eski oturumlar düşer; bu cihaz yeni oturumla devam eder
       toast.success('Şifreniz güncellendi.', 'Tamam');
       onClose();
     } catch (err) {

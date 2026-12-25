@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from 'react';
-import axios from 'axios';
 import { 
   Plus, X, Phone, Search, ArrowLeft, Mail, MapPin, CheckCircle2, Clock, FileDown, 
   AlertTriangle, MessageCircle, MessageSquare, Pencil, Trash2, Copy, FileText, Printer,
@@ -12,17 +11,18 @@ import { conflictMessage, findFreshConflict, isConflictError, DB_CONFLICT_MESSAG
 import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { supabase } from '../lib/supabase';
-import { API_URL } from '../lib/api';
 import { getSessionLocation, cleanSessionNotes, encodeSessionNotes } from '../lib/sessionLocationUtils';
 import LocationSelector, { LocationBadge } from '../components/common/LocationSelector';
 import { 
   getClinicSectorConfig, calculateBMI, buildDirectWhatsAppUrl, isModuleEnabled 
 } from '../lib/sectorUtils';
-import { createTenantPatient } from '../lib/tenantIsolation';
+import { cleanClientNotes, createTenantPatient } from '../lib/tenantIsolation';
+import { canSeeMoney } from '../lib/rbacUtils';
+import { errorText, mustAffect } from '../lib/dbErrors';
 
-export default function Patients({ clinic, patients, sessions, payments = [], staff = [], treatments = [], selectedPatientId, setSelectedPatientId, refresh }) {
+export default function Patients({ clinic, activeUser, patients, sessions, payments = [], staff = [], treatments = [], selectedPatientId, setSelectedPatientId, refresh }) {
   if (selectedPatientId) {
-    return <PatientDetail id={selectedPatientId} onBack={() => setSelectedPatientId(null)} refresh={refresh} allPatients={patients} allSessions={sessions} allPayments={payments} staff={staff} treatments={treatments} clinic={clinic} />;
+    return <PatientDetail id={selectedPatientId} onBack={() => setSelectedPatientId(null)} refresh={refresh} allPatients={patients} allSessions={sessions} allPayments={payments} staff={staff} treatments={treatments} clinic={clinic} activeUser={activeUser} />;
   }
 
   return <PatientList clinic={clinic} patients={patients} sessions={sessions} onSelect={setSelectedPatientId} refresh={refresh} />;
@@ -73,7 +73,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
         setShowForm(false);
         return;
       }
-      await createTenantPatient(clinic, {
+      await createTenantPatient({
         ...formData,
         phone: cleanedPhone,
         age: formData.age ? parseInt(formData.age, 10) : null,
@@ -84,8 +84,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
       setFormData({ full_name: '', phone: '', email: '', age: '', gender: '', address: '', complaint: '', total_sessions: 10, notes: '' });
       refresh();
     } catch (err) {
-      const errorMsg = err.response?.data?.error || err.message || 'Kayıt sırasında hata oluştu';
-      toast.error(errorMsg, 'Hata');
+      toast.error(errorText(err, 'Kaydedilemedi.'), 'Hata');
     } finally {
       setSubmitting(false);
     }
@@ -325,11 +324,11 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
 }
 
 // ─── Patient Detail ────────────────────────────────────
-function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = [], allPayments = [], staff = [], treatments = [], clinic = null }) {
+function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = [], allPayments = [], staff = [], treatments = [], clinic = null, activeUser = null }) {
   const sector = getClinicSectorConfig(clinic);
   const sessLower = sector.sessionSingular.toLocaleLowerCase('tr-TR');
   const packagesOn = isModuleEnabled(clinic, 'packages');
-  const paymentsOn = isModuleEnabled(clinic, 'payments');
+  const paymentsOn = canSeeMoney(clinic, activeUser);
   const recordsOn = isModuleEnabled(clinic, 'client_records');
   const { toast } = useToast();
   const [patient, setPatient] = useState(null);
@@ -576,12 +575,12 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
         supabase.from('payments').select('*, session:sessions(session_date, treatment:treatments(name))').eq('patient_id', id).order('payment_date', { ascending: false })
       ]);
 
-      const loaded = pRes.data
-        ? { ...pRes.data, sessions: sRes.data || [], payments: payRes.data || [] }
-        : (await axios.get(`${API_URL}/patients/${id}`)).data;
+      const failed = pRes.error || sRes.error || payRes.error;
+      if (failed) throw failed;
+      const loaded = pRes.data && { ...pRes.data, sessions: sRes.data || [], payments: payRes.data || [] };
 
       if (loaded) {
-        loaded.notes = String(loaded.notes || '').replace(/\[CID:[a-zA-Z0-9-]+\]/g, '').trim();
+        loaded.notes = cleanClientNotes(loaded.notes);
         setPatient(loaded);
         setEditData(loaded);
 
@@ -595,8 +594,8 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
           } catch {}
         }
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      toast.error(errorText(err, 'Kayıt yüklenemedi.'), 'Hata');
     } finally {
       setLoading(false);
     }
@@ -664,16 +663,13 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
         total_sessions: parseInt(editData.total_sessions, 10) || 10,
         notes: editData.notes
       };
-      const { error: supaErr } = await supabase.from('patients').update(payload).eq('id', id);
-      if (supaErr) {
-        await axios.put(`${API_URL}/patients/${id}`, payload);
-      }
+      await mustAffect(supabase.from('patients').update(payload).eq('id', id));
       toast.success('Bilgiler güncellendi.', 'Güncellendi');
       setShowEditModal(false);
       fetchPatientDetail();
       refresh();
     } catch (err) {
-      toast.error(err.response?.data?.error || err.message || 'Güncelleme sırasında hata oluştu.', 'Hata');
+      toast.error(errorText(err, 'Güncellenemedi.'), 'Hata');
     } finally {
       setSubmitting(false);
     }
@@ -688,20 +684,14 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
     }
     setDeleting(true);
     try {
-      for (const table of ['payments', 'session_requests', 'sessions']) {
-        const { error } = await supabase.from(table).delete().eq('patient_id', id);
-        if (error) throw error;
-      }
-      const { error: delErr } = await supabase.from('patients').delete().eq('id', id);
-      if (delErr) {
-        await axios.delete(`${API_URL}/patients/${id}`);
-      }
+      // Randevu, talep ve ödemeleri veritabanı aynı işlemde siler (cascade); yarım kalmaz
+      await mustAffect(supabase.from('patients').delete().eq('id', id));
       toast.success(`"${patient.full_name}" ve geçmiş kayıtları silindi.`, 'Silindi');
       setShowDeleteModal(false);
       refresh();
       onBack();
     } catch (err) {
-      toast.error(err.response?.data?.error || err.message || 'Silinemedi.', 'Hata');
+      toast.error(errorText(err, 'Silinemedi.'), 'Hata');
       setDeleting(false);
     }
   };
@@ -778,6 +768,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             <FileText size={13} className="text-slate-500" />
             <span>{sector.sessionSingular} raporu (PDF)</span>
           </button>
+          {paymentsOn && (
           <button 
             onClick={() => generatePatientSummary(patient, sessions, payments, clinic)}
             className="flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-[12px] font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
@@ -785,6 +776,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
             <Printer size={13} className="text-slate-500" />
             <span>Özet (PDF)</span>
           </button>
+          )}
         </div>
       </div>
 

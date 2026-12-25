@@ -1,13 +1,12 @@
 import { useState, useMemo, useEffect } from 'react';
-import axios from 'axios';
 import { supabase } from '../lib/supabase';
+import { errorText } from '../lib/dbErrors';
 import { Plus, X, CheckCircle, FileText, AlertCircle, Filter, Sparkles, Layers, MessageSquare, FileDown, Share2, Eye, EyeOff } from 'lucide-react';
 import { generatePaymentReceipt, formatPhoneForWhatsApp, createReceiptWhatsAppMessage } from '../lib/pdfGenerator';
 import ReceiptModal from '../components/common/ReceiptModal';
 import { useToast } from '../components/ui/Toast';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
 
-import { API_URL } from '../lib/api';
 import { isBillable, listDebtors, sessionDue, sumPayments } from '../lib/balance';
 
 export default function Payments({ clinic, payments, sessions, patients, staff = [], refresh }) {
@@ -168,13 +167,9 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
           throw new Error(`Ödenmemiş ${sessLower} bulunamadı.`);
         }
 
-        // Doğrudan Supabase ile batch insert
+        // Tek istek: ya hepsi yazılır ya hiçbiri
         const { error: insErr } = await supabase.from('payments').insert(paymentRows);
-        if (insErr) {
-          for (const row of paymentRows) {
-            await axios.post(`${API_URL}/payments`, { ...row, clinic_id: clinic?.id });
-          }
-        }
+        if (insErr) throw insErr;
 
         toast.success(
           `${enteredAmount.toLocaleString('tr-TR')} ₺ kaydedildi. Kapatılan kayıt: ${paymentRows.length}.`,
@@ -191,9 +186,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
         };
 
         const { error: insErr } = await supabase.from('payments').insert([payload]);
-        if (insErr) {
-          await axios.post(`${API_URL}/payments`, { ...payload, clinic_id: clinic?.id });
-        }
+        if (insErr) throw insErr;
 
         toast.success(`${enteredAmount.toLocaleString('tr-TR')} ₺ kaydedildi.`, 'Ödeme alındı');
       }
@@ -202,7 +195,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
       setFormData({ patient_id: '', session_id: '', amount: '', payment_method: 'Nakit', installments: 1 });
       refresh();
     } catch (err) {
-      toast.error(err.message || 'Ödeme kaydedilemedi.', 'Hata');
+      toast.error(errorText(err, 'Ödeme kaydedilemedi.'), 'Hata');
     } finally {
       setSubmitting(false);
     }

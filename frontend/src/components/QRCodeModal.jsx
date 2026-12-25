@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Printer, Download, Copy, Check, X } from 'lucide-react';
 import { bookingUrlFor } from '../lib/bookingUrl';
 
 export default function QRCodeModal({ clinic, onClose }) {
   const [copied, setCopied] = useState(false);
-  const printRef = useRef(null);
 
   const bookingUrl = bookingUrlFor(clinic);
 
@@ -60,7 +59,7 @@ export default function QRCodeModal({ clinic, onClose }) {
         <p className="mt-0.5 mb-5 text-[13px] text-gray-500">Masaya ya da vitrine koymak için yazdırın.</p>
 
         {/* Yazdırılan alan */}
-        <div ref={printRef} className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
+        <div className="print-area rounded-2xl border border-gray-200 bg-white p-8 text-center">
           {clinic?.logo_url && <img src={clinic.logo_url} alt="" className="h-12 mx-auto mb-3 object-contain" />}
           <p className="text-lg font-semibold text-gray-900">{clinic?.name}</p>
           <img src={qrImageUrl} alt="Randevu karekodu" className="w-48 h-48 mx-auto my-5" />

@@ -53,6 +53,8 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const SUPERADMIN_SECRET = (process.env.SUPERADMIN_SECRET_KEY || '').trim();
 const SUPERADMIN_EMAIL = (process.env.SUPERADMIN_EMAIL || '').trim().toLowerCase();
 const SUPERADMIN_PASSWORD = (process.env.SUPERADMIN_PASSWORD || '').trim();
+const SUPERADMIN_TOTP_SECRET = (process.env.SUPERADMIN_TOTP_SECRET || '').trim(); // doluysa girişte 6 haneli kod da istenir
+const BOOKING_URL = (process.env.BOOKING_URL || 'https://randevu.fizyotim.com').replace(/\/$/, '');
 
 if (!supabaseUrl || !anonKey || !serviceKey) {
   console.warn("UYARI: SUPABASE_URL, SUPABASE_ANON_KEY ve SUPABASE_SERVICE_ROLE_KEY tanımlanmalıdır!");
@@ -68,12 +70,14 @@ const supabase = supabaseUrl && serviceKey
   : null;
 
 const requireAuth = auth.makeRequireAuth({ supabaseUrl, anonKey });
+const requireLiveSession = auth.makeRequireLiveSession(supabase);
 const { requireManager } = auth;
 
-// Giriş denemeleri: IP başına 15 dakikada 20 istek (hesap bazlı kilit ayrıca auth.js'te)
+// Giriş denemeleri: IP başına 15 dakikada 20 HATALI istek; aynı ağdaki personelin başarılı girişleri sayılmaz (hesap bazlı kilit ayrıca auth.js'te)
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
+  skipSuccessfulRequests: true,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Çok fazla deneme yapıldı. Lütfen 15 dakika sonra tekrar deneyin.' }
@@ -101,25 +105,52 @@ function safeCompare(a, b) {
 // Kiracı kimliği yalnızca doğrulanmış token'dan gelir (x-clinic-id başlığı artık dikkate alınmaz)
 const getClinicId = (req) => req.auth?.clinic_id || null;
 
+// Veritabanı hataları kullanıcıya ham haliyle gösterilmez; ayrıntı yalnızca sunucu kaydına yazılır
 const sendError = (res, err) => {
+  const text = `${err.message || ''} ${err.details || ''}`;
+  const reply = (status, error) => res.status(status).json({ error });
   // sessions_no_overlap (20261225_01_cakisma.sql) üst üste binen randevuyu reddetti
-  if (err.code === '23P01') return res.status(409).json({ error: 'Bu saat dolu: başka bir randevuyla çakışıyor.' });
-  return res.status(err.status || 500).json({ error: err.message });
+  if (err.code === '23P01') return reply(409, 'Bu saat dolu: başka bir randevuyla çakışıyor.');
+  if (err.code === '23505') {
+    if (/slug/.test(text)) return reply(409, 'Bu randevu adresi başka bir işletmede kullanılıyor.');
+    if (/email/.test(text)) return reply(409, 'Bu e-posta adresi başka bir hesapta kullanılıyor.');
+    return reply(409, 'Bu kayıt zaten var.');
+  }
+  if (err.code === '42501') {
+    return reply(403, /patient_has_payments/.test(text)
+      ? 'Bu kişinin tahsilat kaydı var; yalnızca ödeme yetkisi olan biri silebilir.'
+      : 'Bu işlem için yetkiniz yok.');
+  }
+  if (err.code === '23503') return reply(400, 'Seçilen kayıt bu işletmede bulunamadı.');
+  if (err.code === 'PGRST116') return reply(404, 'Kayıt bulunamadı.');
+  if (['22P02', '22007', '22008', '23502', '23514', '22001'].includes(err.code)) return reply(400, 'Gönderilen bilgilerde hata var. Alanları kontrol edin.');
+  if (err.status && err.status < 500) return reply(err.status, err.message);
+  console.error('Sunucu hatası:', err.code || '', err.message);
+  return reply(500, 'İşlem tamamlanamadı. Lütfen tekrar deneyin.');
 };
+
+// Güncelleme hiçbir satıra dokunmadıysa (kayıt yok ya da yetki yok) başarı gibi dönmesin
+const sendRow = (res, rows) => (rows?.length ? res.json(rows[0]) : res.status(404).json({ error: 'Kayıt bulunamadı ya da yetkiniz yok.' }));
 
 // Superadmin yetkilendirme: Supabase JWT (app_role=superadmin) veya sunucu anahtarı
 const verifySuperAdmin = async (req, res, next) => {
   const claims = auth.verifyToken(auth.bearer(req));
   if (claims && claims.app_role === 'superadmin') {
     req.superadmin = claims;
+    // İşletme kayıtları yöneticinin kendi token'ıyla değiştirilir; işlem geçmişine e-postası yazılır
+    req.db = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${auth.bearer(req)}` } }
+    });
     return next();
   }
   const superKey = req.headers['x-superadmin-key'];
   if (superKey && SUPERADMIN_SECRET.length >= 16 && safeCompare(String(superKey).trim(), SUPERADMIN_SECRET)) {
-    req.superadmin = { id: 'superadmin-key', role: 'superadmin' };
+    req.superadmin = { email: 'sunucu anahtarı' };
+    req.db = supabase;
     return next();
   }
-  return res.status(403).json({ error: "Yetkisiz erişim: Geçerli Superadmin oturumu gereklidir." });
+  return res.status(claims ? 403 : 401).json({ error: 'Yönetici oturumunuz sona erdi. Lütfen tekrar giriş yapın.' });
 };
 
 // --- AUTH & CLINICS ---
@@ -141,41 +172,29 @@ app.post('/api/auth/login', loginLimiter, handleLogin);
 app.post('/api/auth/clinic-login', loginLimiter, handleLogin); // eski istemciler için
 
 // Oturum yenileme: geçerli token ile güncel klinik/kullanıcı bilgisi ve yeni token
-app.get('/api/auth/me', requireAuth, async (req, res) => {
-  try {
-    const { data: clinic } = await supabase.from('clinics').select('*').eq('id', req.auth.clinic_id).maybeSingle();
-    if (!clinic || clinic.status === 'pasif') return res.status(401).json({ error: 'Oturum geçersiz.' });
-    let staff = null;
-    if (req.auth.staff_id) {
-      const { data } = await supabase.from('staff').select('*').eq('id', req.auth.staff_id).maybeSingle();
-      if (!data || data.clinic_id !== clinic.id || data.is_active === false) return res.status(401).json({ error: 'Oturum geçersiz.' });
-      staff = data;
-    }
-    res.json(auth.buildSession({ clinic, staff }));
-  } catch (err) {
-    sendError(res, err);
-  }
+app.get('/api/auth/me', requireAuth, requireLiveSession, (req, res) => {
+  res.json(auth.buildSession(req.live));
 });
 
-// Kendi şifresini değiştirme (sahip veya personel)
-app.put('/api/auth/password', loginLimiter, requireAuth, async (req, res) => {
+// Kendi şifresini değiştirme (sahip veya personel). Diğer cihazlardaki oturumlar düşer,
+// bu cihaz yanıttaki yeni token ile devam eder.
+app.put('/api/auth/password', loginLimiter, requireAuth, requireLiveSession, async (req, res) => {
   const { current_password, new_password } = req.body || {};
+  const { clinic, staff, credential } = req.live;
   try {
-    const email = req.auth.email;
-    const check = await auth.authenticate(supabase, email, current_password);
+    const pwErr = auth.validatePassword(new_password);
+    if (pwErr) return res.status(400).json({ error: pwErr });
+    const check = await auth.authenticate(supabase, credential.email, current_password);
     if (check.error) return res.status(check.status === 401 ? 400 : check.status).json({ error: check.status === 401 ? 'Mevcut şifre hatalı.' : check.error });
-    if (check.clinic.id !== req.auth.clinic_id || (check.staff?.id || null) !== (req.auth.staff_id || null)) {
-      return res.status(403).json({ error: 'Yetkisiz işlem.' });
-    }
-    await auth.upsertCredential(supabase, { clinicId: req.auth.clinic_id, staffId: req.auth.staff_id || null, email, password: new_password });
-    res.json({ success: true });
+    await auth.upsertCredential(supabase, { clinicId: clinic.id, staffId: staff?.id || null, email: credential.email, password: new_password });
+    res.json({ success: true, ...auth.buildSession({ clinic, staff }) });
   } catch (err) {
     sendError(res, err);
   }
 });
 
 // Personel giriş şifresi belirleme (yalnızca sahip / yönetici)
-app.put('/api/staff/:id/password', requireAuth, requireManager, async (req, res) => {
+app.put('/api/staff/:id/password', requireAuth, requireLiveSession, requireManager, async (req, res) => {
   const { password } = req.body || {};
   try {
     const { data: staff } = await supabase.from('staff').select('id, clinic_id, email').eq('id', req.params.id).maybeSingle();
@@ -188,192 +207,54 @@ app.put('/api/staff/:id/password', requireAuth, requireManager, async (req, res)
   }
 });
 
-
-// Self-Serve 30 Saniyede Ücretsiz Hesap Açma (14 Günlük Deneme + Otomatik Hizmet Kurulumu)
+// Kendi kendine hesap açma: 14 gün deneme, iş türüne göre hazır hizmetler
 app.post('/api/auth/register-clinic', signupLimiter, async (req, res) => {
   if (!supabase) return res.status(500).json({ error: "Supabase yapılandırılmamış." });
-  const {
-    clinic_name,
-    owner_name,
-    phone = '',
-    email,
-    password,
-    city = 'İstanbul',
-    sector_type = 'fizyoterapi'
-  } = req.body || {};
-
-  if (!clinic_name || !owner_name || !email || !password) {
-    return res.status(400).json({ error: "İşletme adı, yetkili adı, e-posta ve şifre zorunludur." });
-  }
-  const pwErr = auth.validatePassword(password);
-  if (pwErr) return res.status(400).json({ error: pwErr });
   if (!auth.isAuthConfigured()) return res.status(503).json({ error: "Sunucuda SUPABASE_JWT_SECRET yapılandırılmamış." });
-
-  const cleanEmail = String(email).trim().toLowerCase();
-  const chosenSector = VALID_SECTORS.includes(sector_type) ? sector_type : 'fizyoterapi';
-  const isPitch = chosenSector === 'hali_saha';
-
+  const { clinic_name, owner_name, phone, email, password, city, sector_type } = req.body || {};
   try {
-    const { data: existing } = await supabase
-      .from('clinics')
-      .select('id')
-      .eq('email', cleanEmail)
-      .maybeSingle();
-    const { data: existingCred } = await supabase
-      .from('app_credentials')
-      .select('id')
-      .ilike('email', cleanEmail)
-      .maybeSingle();
-
-    if (existing || existingCred) {
-      return res.status(409).json({ error: "Bu e-posta adresi ile kayıtlı bir işletme zaten bulunuyor." });
-    }
-
-    const trMap = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', Ç: 'c', Ğ: 'g', İ: 'i', Ö: 'o', Ş: 's', Ü: 'u' };
-    const generatedSlug = String(clinic_name)
-      .split('')
-      .map(ch => trMap[ch] || ch)
-      .join('')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 36) + '-' + Math.floor(1000 + Math.random() * 9000);
-
-    const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
-    const working_schedule = {
-      sector_type: chosenSector,
-      trial_ends_at: trialEndsAt,
-      active_days: isPitch ? ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
-      break_enabled: !RESOURCE_SECTORS[chosenSector],
-      break_start: '12:30',
-      break_end: '13:30',
-      session_locations: ['hali_saha', 'kort', 'berber', 'genel'].includes(chosenSector) ? ['klinik'] : ['klinik', 'online'],
-      tenant_treatment_ids: [],
-      tenant_patient_ids: []
-    };
-
-    const { data: newClinic, error: clinicErr } = await supabase
-      .from('clinics')
-      .insert([{
-        name: String(clinic_name).trim(),
-        slug: generatedSlug,
-        owner_name: String(owner_name).trim(),
-        phone: String(phone || '').replace(/\D/g, '').slice(0, 11),
-        email: cleanEmail,
-        password: '[tasindi]', // şifre app_credentials'ta bcrypt olarak tutulur
-        status: 'deneme',
-        plan: 'standart',
-        city: city || 'İstanbul',
-        district: 'Merkez',
-        theme_color: isPitch ? '#16a34a' : (chosenSector === 'berber' ? '#d97706' : '#059669'),
-        work_start_time: isPitch ? '10:00' : '09:00',
-        work_end_time: isPitch ? '23:59' : '19:00',
-        working_days: working_schedule,
-        working_schedule
-      }])
-      .select()
-      .single();
-
-    if (clinicErr) throw clinicErr;
-
-    let ownerStaffId = null;
-    try {
-      const { data: st } = await supabase
-        .from('staff')
-        .insert([{
-          clinic_id: newClinic.id,
-          full_name: RESOURCE_SECTORS[chosenSector] || String(owner_name).trim(),
-          role: 'admin',
-          title: SECTOR_STAFF_TITLES[chosenSector] || 'İşletme Sahibi',
-          color: newClinic.theme_color || '#059669',
-          email: cleanEmail,
-          phone: newClinic.phone || null,
-          is_active: true
-        }])
-        .select()
-        .single();
-      if (st?.id) ownerStaffId = st.id;
-
-      if (isPitch) {
-        await supabase.from('staff').insert([{
-          clinic_id: newClinic.id,
-          full_name: 'Saha 2 (Kapalı Arena)',
-          role: 'therapist',
-          title: 'Halı Saha',
-          color: '#2563eb',
-          is_active: true
-        }]);
-      }
-    } catch {}
-
-    try {
-      await seedSectorServicesForClinic(newClinic.id, chosenSector, ownerStaffId);
-    } catch {}
-
-    await supabase.from('demo_requests').insert([{
-      full_name: String(owner_name).trim(),
-      clinic_name: String(clinic_name).trim(),
-      phone: newClinic.phone || '',
-      email: cleanEmail,
-      city: city || 'İstanbul',
+    const clinic = await createClinicAccount(supabase, {
+      name: clinic_name, owner_name, phone, email, password, city, sector_type, status: 'deneme', plan: 'standart'
+    });
+    // Yönetim panelindeki listede de görünsün; bu kayıt hesabın açılmasını engellemez
+    const { error: logErr } = await supabase.from('demo_requests').insert([{
+      full_name: clinic.owner_name,
+      clinic_name: clinic.name,
+      phone: clinic.phone,
+      email: clinic.email,
+      city: clinic.city,
       plan: '14-gun-deneme',
-      status: 'onaylandi',
-      notes: `[SELF-SERVE ANINDA KAYIT • ${chosenSector}]`
-    }]).then(() => {}, () => {});
+      status: 'demo_acildi',
+      notes: 'Siteden kendisi hesap açtı.'
+    }]);
+    if (logErr) console.error('Kayıt talep listesine yazılamadı:', logErr.message);
 
-    try {
-      await auth.upsertCredential(supabase, { clinicId: newClinic.id, email: cleanEmail, password });
-    } catch (credErr) {
-      await supabase.from('clinics').delete().eq('id', newClinic.id);
-      throw credErr;
-    }
-
-    const { data: refreshedClinic } = await supabase
-      .from('clinics')
-      .select('*')
-      .eq('id', newClinic.id)
-      .single();
-
-    res.status(201).json({ success: true, ...auth.buildSession({ clinic: refreshedClinic || newClinic, staff: null }) });
+    res.status(201).json({ success: true, ...auth.buildSession({ clinic, staff: null }) });
   } catch (err) {
     sendError(res, err);
   }
 });
 
-// Tüm aktif klinikleri listele (İl/İlçe filtresi ile arama)
+// Herkese açık işletme bilgisi: randevu sitesiyle aynı RPC'ler, aynı alan listesi
 app.get('/api/clinics', async (req, res) => {
   if (!supabase) return res.status(500).json({ error: "Supabase yapılandırılmamış." });
-  const { city, district } = req.query;
+  const matches = (value, wanted) => !wanted || String(value || '').toLocaleLowerCase('tr-TR').includes(String(wanted).toLocaleLowerCase('tr-TR'));
   try {
-    let query = supabase
-      .from('clinics')
-      .select('id, name, slug, owner_name, phone, address, city, district, logo_url, theme_color, status')
-      .eq('status', 'aktif')
-      .order('name', { ascending: true });
-
-    if (city) query = query.ilike('city', `%${city}%`);
-    if (district) query = query.ilike('district', `%${district}%`);
-
-    const { data, error } = await query;
+    const { data, error } = await supabase.rpc('public_list_clinics');
     if (error) throw error;
-    res.json(data);
+    res.json((data || []).filter((c) => matches(c.city, req.query.city) && matches(c.district, req.query.district)));
   } catch (err) {
     sendError(res, err);
   }
 });
 
-// Slug'a göre klinik bilgisi çek
 app.get('/api/clinics/by-slug/:slug', async (req, res) => {
   if (!supabase) return res.status(500).json({ error: "Supabase yapılandırılmamış." });
   try {
-    const { data: clinic, error } = await supabase
-      .from('clinics')
-      .select('id, name, slug, owner_name, phone, address, city, district, logo_url, theme_color, work_start_time, work_end_time, working_days, status')
-      .eq('slug', req.params.slug)
-      .maybeSingle();
-
-    if (error || !clinic) return res.status(404).json({ error: "Klinik bulunamadı." });
-    res.json(auth.safeClinic(clinic));
+    const { data, error } = await supabase.rpc('public_get_clinic', { p_slug: req.params.slug });
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: "İşletme bulunamadı." });
+    res.json(data);
   } catch (err) {
     sendError(res, err);
   }
@@ -399,7 +280,7 @@ app.put('/api/clinics/:id', requireAuth, requireManager, async (req, res) => {
       .single();
 
     if (error) throw error;
-    res.json(data);
+    res.json(auth.safeClinic(data));
   } catch (err) {
     sendError(res, err);
   }
@@ -454,7 +335,7 @@ app.put('/api/staff/:id', requireAuth, requireManager, async (req, res) => {
       .select();
 
     if (error) throw error;
-    res.json(data[0]);
+    sendRow(res, data);
   } catch (err) {
     sendError(res, err);
   }
@@ -531,23 +412,14 @@ app.get('/api/patients/:id', requireAuth, async (req, res) => {
 });
 
 app.post('/api/patients', requireAuth, async (req, res) => {
-  const clinicId = getClinicId(req);
   const { full_name, phone, email, age, gender, address, complaint, total_sessions, notes } = req.body;
   if (!full_name || !phone) return res.status(400).json({ error: "Ad Soyad ve Telefon zorunludur." });
 
   try {
-    let { data, error } = await req.db.from('patients').insert([{
+    const { data, error } = await req.db.from('patients').insert([{
       full_name, phone, email, age, gender, address, complaint, total_sessions: total_sessions || 10, notes
     }]).select();
     if (error) throw error;
-    if (clinicId && data?.[0]?.id) {
-      try {
-        const { data: cl } = await req.db.from('clinics').select('working_schedule').eq('id', clinicId).maybeSingle();
-        const ws = cl?.working_schedule && typeof cl.working_schedule === 'object' ? cl.working_schedule : {};
-        const pIds = Array.from(new Set([...(Array.isArray(ws.tenant_patient_ids) ? ws.tenant_patient_ids : []), data[0].id]));
-        await req.db.from('clinics').update({ working_schedule: { ...ws, tenant_patient_ids: pIds } }).eq('id', clinicId);
-      } catch {}
-    }
     res.status(201).json(data[0]);
   } catch (err) {
     sendError(res, err);
@@ -563,7 +435,7 @@ app.put('/api/patients/:id', requireAuth, async (req, res) => {
       .eq('id', req.params.id)
       .select();
     if (error) throw error;
-    res.json(data[0]);
+    sendRow(res, data);
   } catch (err) {
     sendError(res, err);
   }
@@ -597,7 +469,7 @@ app.get('/api/treatments', requireAuth, async (req, res) => {
 app.post('/api/treatments', requireAuth, async (req, res) => {
   const clinicId = getClinicId(req);
   const { name, price, duration_minutes, assigned_staff_ids } = req.body;
-  if (!name || !price) return res.status(400).json({ error: "Ad ve Fiyat zorunludur." });
+  if (!name || !Number.isFinite(Number(price ?? NaN)) || Number(price) < 0) return res.status(400).json({ error: "Ad ve Fiyat zorunludur." });
 
   try {
     const payload = {
@@ -643,7 +515,7 @@ app.put('/api/treatments/:id', requireAuth, async (req, res) => {
       error = retry.error;
     }
     if (error) throw error;
-    res.json(data[0]);
+    sendRow(res, data);
   } catch (err) {
     sendError(res, err);
   }
@@ -709,7 +581,7 @@ app.put('/api/sessions/:id', requireAuth, async (req, res) => {
     const { data, error } = await req.db
       .from('sessions').update(updatePayload).eq('id', req.params.id).select();
     if (error) throw error;
-    res.json(data[0]);
+    sendRow(res, data);
   } catch (err) {
     sendError(res, err);
   }
@@ -888,26 +760,23 @@ app.put('/api/session-requests/:id', requireAuth, async (req, res) => {
 });
 
 // --- AUTOMATIC WHATSAPP BUSINESS API INTEGRATION ---
-app.post('/api/whatsapp/send-template', requireAuth, async (req, res) => {
-  const clinic_id = getClinicId(req);
+app.post('/api/whatsapp/send-template', requireAuth, requireLiveSession, async (req, res) => {
   const { to_phone, type, patient_name, date, time, therapist_name, treatment_name } = req.body;
   if (!to_phone) return res.status(400).json({ error: "Telefon numarası zorunludur." });
 
   try {
-    // 1. Kliniğin WhatsApp ayarlarını kontrol et
-    let clinicConfig = null;
-    if (clinic_id) {
-      const { data: cl } = await req.db.from('clinics').select('name, working_days, working_schedule, whatsapp_api_key, whatsapp_phone_id, auto_whatsapp_enabled').eq('id', clinic_id).maybeSingle();
-      clinicConfig = cl;
-    }
+    // Anahtar kapalı tabloda durur (20261225_02); tarayıcıya yalnızca maskesi gider
+    const clinicConfig = req.live.clinic;
+    const { data: secret } = await supabase.from('clinic_private').select('whatsapp_api_key').eq('clinic_id', clinicConfig.id).maybeSingle();
+    const whatsappKey = secret?.whatsapp_api_key || null;
 
     const { renderMessage } = await import('./lib/messageUtils.mjs');
     const messageText = renderMessage(type, {
-      ad: patient_name, tarih: date, saat: time, hizmet: treatment_name, personel: therapist_name, isletme: clinicConfig?.name
+      ad: patient_name, tarih: date, saat: time, hizmet: treatment_name, personel: therapist_name, isletme: clinicConfig.name
     }, clinicSettings(clinicConfig).message_templates);
 
     // 2. Eğer WhatsApp Cloud API Key tanımlıysa doğrudan Meta Graph API'ye POST et
-    if (clinicConfig?.auto_whatsapp_enabled && clinicConfig?.whatsapp_api_key && clinicConfig?.whatsapp_phone_id) {
+    if (clinicConfig.auto_whatsapp_enabled && whatsappKey && clinicConfig.whatsapp_phone_id) {
       const cleanedPhone = to_phone.replace(/\D/g, '');
       const fullPhone = cleanedPhone.startsWith('90') ? cleanedPhone : `90${cleanedPhone.replace(/^0/, '')}`;
 
@@ -921,7 +790,7 @@ app.post('/api/whatsapp/send-template', requireAuth, async (req, res) => {
         },
         {
           headers: {
-            Authorization: `Bearer ${clinicConfig.whatsapp_api_key}`,
+            Authorization: `Bearer ${whatsappKey}`,
             'Content-Type': 'application/json'
           }
         }
@@ -934,7 +803,8 @@ app.post('/api/whatsapp/send-template', requireAuth, async (req, res) => {
     const webUrl = `https://wa.me/90${to_phone.replace(/\D/g, '').replace(/^0/, '')}?text=${encodeURIComponent(messageText)}`;
     res.json({ success: true, mode: 'web_fallback', message: messageText, webUrl });
   } catch (err) {
-    console.error("WhatsApp gönderme hatası:", err.response?.data || err.message);
+    console.error("WhatsApp gönderme hatası:", err.response?.data?.error?.message || err.message);
+    if (err.response) return res.status(502).json({ error: 'WhatsApp mesajı göndermedi. Ayarlardaki anahtarı ve numara kimliğini kontrol edin.' });
     sendError(res, err);
   }
 });
@@ -962,7 +832,10 @@ app.post('/api/superadmin/login', loginLimiter, async (req, res) => {
   const emailOk = safeCompare(cleanEmail, expectedEmail);
   const passOk = safeCompare(String(password), SUPERADMIN_PASSWORD);
   if (!emailOk || !passOk) {
-    return res.status(401).json({ error: "Geçersiz Superadmin e-posta veya şifre." });
+    return res.status(401).json({ error: 'E-posta veya şifre hatalı.' });
+  }
+  if (SUPERADMIN_TOTP_SECRET && !auth.verifyTotp(SUPERADMIN_TOTP_SECRET, req.body.code)) {
+    return res.status(401).json({ code: 'totp_required', error: req.body.code ? 'Doğrulama kodu hatalı.' : 'Doğrulama uygulamanızdaki 6 haneli kodu girin.' });
   }
 
   const { token, expires_at } = auth.signSuperAdminToken(expectedEmail);
@@ -979,6 +852,17 @@ app.get('/api/superadmin/me', verifySuperAdmin, (req, res) => {
   res.json({ authenticated: true, role: 'superadmin' });
 });
 
+// Tek sorgu en fazla 1000 satır döner; toplam için sayfa sayfa okunur
+async function sumAllPayments() {
+  let total = 0;
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from('payments').select('amount').order('id').range(from, from + 999);
+    if (error) throw error;
+    for (const p of data || []) total += Number(p.amount) || 0;
+    if (!data || data.length < 1000) return total;
+  }
+}
+
 // 3. Platform Genel İstatistikleri (KPIs)
 app.get('/api/superadmin/stats', verifySuperAdmin, async (req, res) => {
   if (!supabase) return res.status(500).json({ error: "Supabase yapılandırılmamış." });
@@ -990,14 +874,14 @@ app.get('/api/superadmin/stats', verifySuperAdmin, async (req, res) => {
       { count: staffCount },
       { count: patientsCount },
       { count: sessionsCount },
-      { data: payments },
+      totalPlatformTurnover,
       { data: demoRequests }
     ] = await Promise.all([
       supabase.from('clinics').select('id, status, plan, created_at, working_schedule, working_days'),
       supabase.from('staff').select('*', { count: 'exact', head: true }),
       supabase.from('patients').select('*', { count: 'exact', head: true }),
       supabase.from('sessions').select('*', { count: 'exact', head: true }),
-      supabase.from('payments').select('amount'),
+      sumAllPayments(),
       supabase.from('demo_requests').select('id, status, created_at')
     ]);
 
@@ -1028,7 +912,6 @@ app.get('/api/superadmin/stats', verifySuperAdmin, async (req, res) => {
       }
     });
 
-    const totalPlatformTurnover = payments?.reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0) || 0;
     const totalDemos = demoRequests?.length || 0;
     const pendingDemos = demoRequests?.filter(d => !d.status || d.status === 'bekliyor')?.length || 0;
 
@@ -1181,140 +1064,120 @@ function clinicSettings(row) {
 }
 
 async function seedSectorServicesForClinic(clinicId, sectorType, ownerStaffId = null) {
-  const targetSector = DEFAULT_SECTOR_SERVICES[sectorType] ? sectorType : 'fizyoterapi';
-  const services = DEFAULT_SECTOR_SERVICES[targetSector];
-  const rows = services.map(s => ({
+  const services = DEFAULT_SECTOR_SERVICES[sectorType] || DEFAULT_SECTOR_SERVICES.genel;
+  const { data, error } = await supabase.from('treatments').insert(services.map((s) => ({
     clinic_id: clinicId,
-    name: s.name,
-    price: s.price,
-    duration_minutes: s.duration_minutes,
-    ...(ownerStaffId ? { assigned_staff_ids: [ownerStaffId] } : {})
-  }));
-
-  let { data, error } = await supabase.from('treatments').insert(rows).select();
-  if (error && error.message?.includes('assigned_staff_ids')) {
-    const cleanRows = services.map(s => ({
-      clinic_id: clinicId,
-      name: s.name,
-      price: s.price,
-      duration_minutes: s.duration_minutes
-    }));
-    const retry = await supabase.from('treatments').insert(cleanRows).select();
-    data = retry.data;
-    error = retry.error;
-  }
+    ...s,
+    assigned_staff_ids: ownerStaffId ? [ownerStaffId] : []
+  }))).select();
   if (error) throw error;
-
-  const insertedIds = (data || []).map(t => t.id);
-  if (insertedIds.length > 0) {
-    const { data: cl } = await supabase.from('clinics').select('working_schedule, working_days').eq('id', clinicId).maybeSingle();
-    const ws = clinicSettings(cl);
-    const mergedIds = Array.from(new Set([...(Array.isArray(ws.tenant_treatment_ids) ? ws.tenant_treatment_ids : []), ...insertedIds]));
-    const updatedWs = { ...ws, sector_type: targetSector, tenant_treatment_ids: mergedIds };
-    await supabase.from('clinics').update({ working_schedule: updatedWs, working_days: updatedWs }).eq('id', clinicId);
-  }
   return data || [];
 }
 
-// 5. Yeni Klinik Oluştur (Sektör ve Otomatik Hizmet Seeding Destekli)
-app.post('/api/superadmin/clinics', verifySuperAdmin, async (req, res) => {
-  if (!supabase) return res.status(500).json({ error: "Supabase yapılandırılmamış." });
+const TR_LETTERS = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
+const slugify = (text) => String(text || '').toLocaleLowerCase('tr-TR').replace(/[çğıöşü]/g, (ch) => TR_LETTERS[ch])
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '');
 
-  const {
+const badRequest = (message, status = 400) => Object.assign(new Error(message), { status });
+
+/**
+ * İşletme hesabı açmanın tek yolu: siteden kayıt, süper admin ve talepten dönüştürme bunu kullanır.
+ * Hesap ya eksiksiz açılır (işletme + giriş + ilk personel + hizmetler) ya da hiç açılmaz.
+ * db: clinics satırının yazılacağı istemci (süper adminde yöneticinin token'ı, kayıtta service role).
+ */
+async function createClinicAccount(db, input) {
+  const text = (v, max) => String(v ?? '').trim().slice(0, max);
+  const name = text(input.name, 150);
+  const ownerName = text(input.owner_name, 100);
+  const email = text(input.email, 150).toLowerCase();
+  const phone = String(input.phone || '').replace(/\D/g, '').slice(0, 13);
+  const sector = input.sector_type || 'genel';
+  if (!name || !ownerName || !email || !input.password) throw badRequest('İşletme adı, yetkili adı, e-posta ve şifre zorunludur.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw badRequest('Geçerli bir e-posta adresi girin.');
+  const pwErr = auth.validatePassword(input.password);
+  if (pwErr) throw badRequest(pwErr);
+  if (!VALID_SECTORS.includes(sector)) throw badRequest('Geçersiz iş türü.');
+  if (!['aktif', 'deneme', 'pasif'].includes(input.status)) throw badRequest('Geçersiz durum.');
+  if (!['standart', 'premium', 'kurumsal'].includes(input.plan)) throw badRequest('Geçersiz paket.');
+
+  const { data: clash, error: clashErr } = await supabase.from('app_credentials').select('id').eq('email', email).maybeSingle();
+  if (clashErr) throw clashErr;
+  if (clash) throw badRequest('Bu e-posta adresiyle açılmış bir hesap zaten var.', 409);
+
+  const isResource = Boolean(RESOURCE_SECTORS[sector]);
+  const settings = {
+    sector_type: sector,
+    active_days: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', ...(isResource ? ['Paz'] : [])],
+    break_enabled: !isResource,
+    break_start: '12:30',
+    break_end: '13:30',
+    session_locations: isResource || ['berber', 'genel'].includes(sector) ? ['klinik'] : ['klinik', 'online'],
+    // Yalnızca true/false değerler alınır; bilinmeyen anahtarları arayüz yok sayar
+    ...(isPlainObject(input.modules)
+      ? { modules: Object.fromEntries(Object.entries(input.modules).filter(([, on]) => typeof on === 'boolean')) }
+      : {})
+  };
+  const { data: clinic, error } = await db.from('clinics').insert([{
     name,
-    slug,
-    owner_name,
+    slug: slugify(input.slug) || `${slugify(name).slice(0, 36) || 'isletme'}-${crypto.randomInt(1000, 10000)}`,
+    owner_name: ownerName,
     phone,
     email,
-    password,
-    status = 'aktif',
-    plan = 'standart',
-    city = 'İstanbul',
-    district = 'Kadıköy',
-    theme_color = '#059669',
-    sector_type = 'fizyoterapi',
-    modules,
-    seed_services = true
-  } = req.body;
-
-  if (!name || !owner_name || !email || !password) {
-    return res.status(400).json({ error: "İşletme adı, yetkili adı, e-posta ve şifre zorunludur." });
-  }
-  if (!VALID_SECTORS.includes(sector_type)) return res.status(400).json({ error: "Geçersiz sektör türü." });
-  const newPwErr = auth.validatePassword(password);
-  if (newPwErr) return res.status(400).json({ error: newPwErr });
-  const { data: credClash } = await supabase.from('app_credentials').select('id').ilike('email', email.trim()).maybeSingle();
-  if (credClash) return res.status(409).json({ error: "Bu e-posta adresi başka bir hesapta kullanılıyor." });
-
-  const generatedSlug = slug || name.toLowerCase()
-    .replace(/[^a-z0-9]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '') + '-' + Math.floor(1000 + Math.random() * 9000);
+    password: '[tasindi]', // şifre app_credentials'ta bcrypt olarak tutulur
+    status: input.status,
+    plan: input.plan,
+    ...(input.trial_ends_at ? { trial_ends_at: input.trial_ends_at } : {}),
+    city: text(input.city, 60) || 'İstanbul',
+    district: text(input.district, 60) || 'Merkez',
+    address: text(input.address, 300) || null,
+    logo_url: text(input.logo_url, 500) || null,
+    notes: text(input.notes, 4000) || null,
+    theme_color: /^#[0-9a-f]{6}$/i.test(input.theme_color || '') ? input.theme_color : '#386e5e',
+    work_start_time: isResource ? '10:00' : '09:00',
+    work_end_time: isResource ? '24:00' : '19:00',
+    working_days: settings,
+    working_schedule: settings
+  }]).select().single();
+  if (error) throw error;
 
   try {
-    const working_schedule = {
-      sector_type,
-      active_days: sector_type === 'hali_saha' || sector_type === 'kort'
-        ? ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
-        : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
-      break_enabled: !RESOURCE_SECTORS[sector_type],
-      session_locations: ['klinik'],
-      // Yalnızca true/false değerler alınır; bilinmeyen anahtarları arayüz yok sayar
-      ...(isPlainObject(modules)
-        ? { modules: Object.fromEntries(Object.entries(modules).filter(([, on]) => typeof on === 'boolean')) }
-        : {})
-    };
-
-    const { data: clinic, error } = await supabase
-      .from('clinics')
-      .insert([{
-        name,
-        slug: generatedSlug,
-        owner_name,
-        phone: phone || '',
-        email: email.trim().toLowerCase(),
-        password: '[tasindi]',
-        status,
-        plan,
-        city,
-        district,
-        theme_color,
-        working_days: working_schedule,
-        working_schedule
-      }])
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    try {
-      await auth.upsertCredential(supabase, { clinicId: clinic.id, email, password });
-    } catch (credErr) {
-      await supabase.from('clinics').delete().eq('id', clinic.id);
-      throw credErr;
-    }
-
-    // Otomatik ilk personel (Klinik Sahibi) oluştur
-    const ownerTitle = SECTOR_STAFF_TITLES[sector_type] || 'Klinik Sahibi';
-    let ownerStaffId = null;
-    try {
-      const { data: st } = await supabase.from('staff').insert([{
+    await auth.upsertCredential(supabase, { clinicId: clinic.id, email, password: input.password });
+    const { data: staff, error: staffErr } = await supabase.from('staff').insert([
+      {
         clinic_id: clinic.id,
-        full_name: RESOURCE_SECTORS[sector_type] || owner_name,
+        full_name: RESOURCE_SECTORS[sector] || ownerName,
         role: 'admin',
-        title: ownerTitle,
-        color: theme_color,
-        email: email.trim().toLowerCase(),
-        phone: phone || ''
-      }]).select().single();
-      if (st?.id) ownerStaffId = st.id;
-    } catch {}
+        title: SECTOR_STAFF_TITLES[sector],
+        color: clinic.theme_color,
+        email,
+        phone: phone || null,
+        is_active: true
+      },
+      ...(sector === 'hali_saha' ? [{ clinic_id: clinic.id, full_name: 'Saha 2', role: 'therapist', title: 'Halı Saha', color: '#4b7a9c', email: null, phone: null, is_active: true }] : [])
+    ]).select();
+    if (staffErr) throw staffErr;
+    // Saha / kortta hizmet her kaynakta verilir; kişi atanmaz
+    if (input.seed_services !== false) await seedSectorServicesForClinic(clinic.id, sector, isResource ? null : staff[0].id);
+  } catch (err) {
+    await supabase.from('clinics').delete().eq('id', clinic.id);
+    throw err;
+  }
+  return clinic;
+}
 
-    // Sektöre özel varsayılan başlangıç hizmetlerini ekle
-    if (seed_services && DEFAULT_SECTOR_SERVICES[sector_type]) {
-      await seedSectorServicesForClinic(clinic.id, sector_type, ownerStaffId).catch(() => {});
+const markRequestOpened = (id, clinic) => supabase.from('demo_requests')
+  .update({ status: 'demo_acildi', admin_notes: `Hesap açıldı: ${clinic.name} (${clinic.email})` }).eq('id', id);
+
+// 5. Yeni işletme aç. demo_request_id verilirse o talep "hesap açıldı" olarak işaretlenir.
+app.post('/api/superadmin/clinics', verifySuperAdmin, async (req, res) => {
+  if (!supabase) return res.status(500).json({ error: "Supabase yapılandırılmamış." });
+  const body = req.body || {};
+  try {
+    const clinic = await createClinicAccount(req.db, { ...body, status: body.status || 'aktif', plan: body.plan || 'standart' });
+    if (body.demo_request_id) {
+      const { error } = await markRequestOpened(body.demo_request_id, clinic);
+      if (error) console.error('Talep işaretlenemedi:', error.message);
     }
-
     res.status(201).json(auth.safeClinic(clinic));
   } catch (err) {
     sendError(res, err);
@@ -1331,7 +1194,7 @@ app.put('/api/superadmin/clinics/:id/status', verifySuperAdmin, async (req, res)
   }
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await req.db
       .from('clinics')
       .update({ status })
       .eq('id', req.params.id)
@@ -1339,7 +1202,7 @@ app.put('/api/superadmin/clinics/:id/status', verifySuperAdmin, async (req, res)
       .single();
 
     if (error) throw error;
-    res.json(data);
+    res.json(auth.safeClinic(data));
   } catch (err) {
     sendError(res, err);
   }
@@ -1355,7 +1218,7 @@ app.put('/api/superadmin/clinics/:id/plan', verifySuperAdmin, async (req, res) =
   }
 
   try {
-    const { data, error } = await supabase
+    const { data, error } = await req.db
       .from('clinics')
       .update({ plan })
       .eq('id', req.params.id)
@@ -1363,7 +1226,7 @@ app.put('/api/superadmin/clinics/:id/plan', verifySuperAdmin, async (req, res) =
       .single();
 
     if (error) throw error;
-    res.json(data);
+    res.json(auth.safeClinic(data));
   } catch (err) {
     sendError(res, err);
   }
@@ -1386,7 +1249,9 @@ app.put('/api/superadmin/clinics/:id/reset-password', verifySuperAdmin, async (r
 
     if (error) throw error;
     await auth.upsertCredential(supabase, { clinicId: data.id, email: data.email, password: new_password });
-    res.json({ message: "Şifre başarıyla güncellendi.", clinic: data });
+    const { error: logErr } = await supabase.from('admin_audit_log').insert([{ actor: req.superadmin.email || 'süper admin', action: 'sifre', clinic_id: data.id, clinic_name: data.name }]);
+    if (logErr) console.error('İşlem geçmişi yazılamadı:', logErr.message);
+    res.json({ message: "Şifre güncellendi.", clinic: { id: data.id, name: data.name, email: data.email } });
   } catch (err) {
     sendError(res, err);
   }
@@ -1397,7 +1262,7 @@ app.delete('/api/superadmin/clinics/:id', verifySuperAdmin, async (req, res) => 
   if (!supabase) return res.status(500).json({ error: "Supabase yapılandırılmamış." });
 
   try {
-    const { error } = await supabase
+    const { error } = await req.db
       .from('clinics')
       .delete()
       .eq('id', req.params.id);
@@ -1434,7 +1299,7 @@ app.put('/api/superadmin/clinics/:id/sector', verifySuperAdmin, async (req, res)
       delete updatedSchedule.custom_terms;
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await req.db
       .from('clinics')
       .update({ working_schedule: updatedSchedule, working_days: updatedSchedule })
       .eq('id', req.params.id)
@@ -1442,7 +1307,7 @@ app.put('/api/superadmin/clinics/:id/sector', verifySuperAdmin, async (req, res)
       .single();
 
     if (error) throw error;
-    res.json({ success: true, message: "Klinik sektörü güncellendi.", clinic: data });
+    res.json({ success: true, message: "Klinik sektörü güncellendi.", clinic: auth.safeClinic(data) });
   } catch (err) {
     sendError(res, err);
   }
@@ -1452,7 +1317,7 @@ app.put('/api/superadmin/clinics/:id/sector', verifySuperAdmin, async (req, res)
 app.post('/api/superadmin/clinics/:id/seed-services', verifySuperAdmin, async (req, res) => {
   if (!supabase) return res.status(500).json({ error: "Supabase yapılandırılmamış." });
   const clinicId = req.params.id;
-  const { sector_type, clear_existing = false } = req.body;
+  const { sector_type } = req.body || {};
 
   try {
     let targetSector = sector_type;
@@ -1534,17 +1399,10 @@ app.post('/api/superadmin/demo-requests/:id/convert', verifySuperAdmin, async (r
 
     if (demoErr || !demo) return res.status(404).json({ error: "Demo başvurusu bulunamadı." });
 
-    const clinicEmail = (demo.email || `klinik_${Date.now()}@fizyotim.com`).trim().toLowerCase();
-    const cleanName = demo.clinic_name || `${demo.full_name} Kliniği`;
-    const generatedSlug = cleanName.toLowerCase()
-      .replace(/[^a-z0-9]/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '') + '-' + Math.floor(100 + Math.random() * 900);
+    if (!demo.email) return res.status(400).json({ error: 'Bu talepte e-posta yok. Hesabı "Yeni işletme" formundan açın.' });
     const tempPassword = crypto.randomBytes(9).toString('base64url'); // 12 karakter, tahmin edilemez
-    const { data: convClash } = await supabase.from('app_credentials').select('id').ilike('email', clinicEmail).maybeSingle();
-    if (convClash) return res.status(409).json({ error: "Bu e-posta adresiyle açılmış bir hesap zaten var." });
 
-    const { sector_type } = req.body;
+    const { sector_type } = req.body || {};
     let chosenSector = sector_type;
     if (!chosenSector) {
       const combined = `${demo.clinic_name || ''} ${demo.notes || ''}`.toLowerCase();
@@ -1561,73 +1419,24 @@ app.post('/api/superadmin/demo-requests/:id/convert', verifySuperAdmin, async (r
       else chosenSector = 'genel';
     }
 
-    const working_schedule = {
+    const clinic = await createClinicAccount(req.db, {
+      name: demo.clinic_name || demo.full_name,
+      owner_name: demo.full_name,
+      phone: demo.phone,
+      email: demo.email,
+      password: tempPassword,
+      city: demo.city,
       sector_type: chosenSector,
-      active_days: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum'],
-      session_locations: ['klinik', 'online']
-    };
-
-    const { data: newClinic, error: clinicErr } = await supabase
-      .from('clinics')
-      .insert([{
-        name: cleanName,
-        slug: generatedSlug,
-        owner_name: demo.full_name,
-        phone: demo.phone,
-        email: clinicEmail,
-        password: '[tasindi]',
-        status: 'deneme',
-        plan: demo.plan === 'yillik-kampanya' ? 'premium' : (demo.plan === 'ozel-teklif' ? 'kurumsal' : 'standart'),
-        city: demo.city || 'İstanbul',
-        district: 'Merkez',
-        theme_color: '#059669',
-        working_days: working_schedule,
-        working_schedule
-      }])
-      .select()
-      .single();
-
-    if (clinicErr) throw clinicErr;
-
-    try {
-      await auth.upsertCredential(supabase, { clinicId: newClinic.id, email: clinicEmail, password: tempPassword });
-    } catch (credErr) {
-      await supabase.from('clinics').delete().eq('id', newClinic.id);
-      throw credErr;
-    }
-
-    // Personel ekle
-    const staffTitle = SECTOR_STAFF_TITLES[chosenSector] || 'Klinik Sahibi';
-    await supabase.from('staff').insert([{
-      clinic_id: newClinic.id,
-      full_name: demo.full_name,
-      role: 'admin',
-      title: staffTitle,
-      color: '#059669',
-      email: clinicEmail,
-      phone: demo.phone
-    }]).then(() => {}, () => {});
-
-    // Sektöre özel varsayılan başlangıç hizmetlerini ekle
-    if (DEFAULT_SECTOR_SERVICES[chosenSector]) {
-      await seedSectorServicesForClinic(newClinic.id, chosenSector).catch(() => {});
-    }
-
-    // Demo talebini onaylandı olarak işaretle
-    await supabase
-      .from('demo_requests')
-      .update({ status: 'onaylandi', notes: `Klinik açıldı: ${cleanName} (Giriş: ${clinicEmail})` })
-      .eq('id', req.params.id);
+      status: 'deneme',
+      plan: demo.plan === 'yillik-kampanya' ? 'premium' : (demo.plan === 'ozel-teklif' ? 'kurumsal' : 'standart')
+    });
+    await markRequestOpened(req.params.id, clinic);
 
     res.json({
       success: true,
-      message: "Demo başvurusu başarıyla kliniğe dönüştürüldü!",
-      clinic: auth.safeClinic(newClinic),
-      credentials: {
-        email: clinicEmail,
-        password: tempPassword,
-        portal_url: `https://fizyotim.com/k/${generatedSlug}`
-      }
+      message: 'Hesap açıldı.',
+      clinic: auth.safeClinic(clinic),
+      credentials: { email: clinic.email, password: tempPassword, portal_url: `${BOOKING_URL}/?clinic=${clinic.slug}` }
     });
   } catch (err) {
     sendError(res, err);

@@ -24,7 +24,8 @@ import PatientPortal from './pages/PatientPortal';
 import SuperAdmin from './pages/SuperAdmin';
 import NotFound from './pages/NotFound';
 import { getClinicSectorConfig, SECTOR_LIST, setMarketingSectorKey } from './lib/sectorUtils';
-import { filterTenantData } from './lib/tenantIsolation';
+import { cleanClientNotes } from './lib/tenantIsolation';
+import { errorText, fetchAll } from './lib/dbErrors';
 import { buildSectorDemoDataset } from './lib/demoSandboxData';
 import OfflineBanner from './components/common/OfflineBanner';
 
@@ -121,7 +122,7 @@ function PanelApp() {
       setActiveUser(null);
       return;
     }
-    refreshSession()
+    const renew = () => refreshSession()
       .then((s) => {
         if (s) {
           setClinic(s.clinic);
@@ -129,6 +130,10 @@ function PanelApp() {
         }
       })
       .catch(() => {});
+    renew();
+    // Gün boyu açık kalan panelde oturum dolmasın, yetki değişiklikleri de yansısın
+    const timer = setInterval(renew, 30 * 60 * 1000);
+    return () => clearInterval(timer);
   }, [clinic?.id, clinic?.is_demo_sandbox]);
 
   useEffect(() => {
@@ -168,7 +173,10 @@ function PanelApp() {
     return () => clearInterval(pollTimer);
   }, [clinic?.id, clinic?.is_demo_sandbox]);
 
-  const pendingCount = requests.filter(r => r.status === 'bekliyor').length;
+  // Talepler bölümü kapalı olan personele bildirim ve kısayol da gösterilmez
+  const seesRequests = isTabEnabled(clinic, 'requests')
+    && (activeUser?.role === 'admin' || !Array.isArray(activeUser?.allowed_tabs) || activeUser.allowed_tabs.includes('requests'));
+  const pendingCount = seesRequests ? requests.filter(r => r.status === 'bekliyor').length : 0;
 
   // 3. Yeni talep geldiğinde anında Ses + Toast + Masaüstü Push uyarısı
   // (ilk yüklemede zaten bekleyen talepler yeni sayılmaz)
@@ -240,62 +248,51 @@ function PanelApp() {
       return;
     }
 
+    // Süresi dolan oturumla sorgu atılırsa listeler boş gelir; bunun yerine giriş ekranı açılır
+    if (!hasValidToken()) {
+      handleLogout();
+      return;
+    }
+
     if (showSpinner) setLoading(true);
     try {
-      // Güncel klinik kaydını ve tüm ham tabloları çekip tenant bazında %100 izole et
-      const [clRes, pRes, tRes, staffRes, sRes, payRes, reqRes] = await Promise.all([
-        supabase.from('clinics').select('id, working_schedule, working_days').eq('id', clinic.id),
-        supabase.from('patients').select('*').order('created_at', { ascending: false }),
-        supabase.from('treatments').select('*').order('created_at', { ascending: true }),
-        supabase.from('staff').select('*').order('created_at', { ascending: true }),
-        supabase.from('sessions').select('*, patient:patients(id, full_name, phone, total_sessions), treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color)').order('session_date', { ascending: true }),
-        supabase.from('payments').select('*, patient:patients(id, full_name, phone, email), session:sessions(id, session_date, session_time, treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color))').order('payment_date', { ascending: false }),
-        supabase.from('session_requests').select('*, patient:patients(id, full_name, phone), treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color)').order('created_at', { ascending: false }),
+      const { data: clinicRow, error: clinicError } = await supabase
+        .from('clinics').select('id, working_schedule, working_days').eq('id', clinic.id).maybeSingle();
+      if (clinicError) throw clinicError;
+      // Kendi işletmesini okuyamayan oturum iptal edilmiştir (hesap kapatıldı ya da şifre değişti):
+      // sunucu 401 döner ve setSessionExpiredHandler çıkış yaptırır
+      if (!clinicRow) {
+        await refreshSession();
+        return;
+      }
+
+      const [pRows, tRows, staffRows, sRows, payRows, reqRows] = await Promise.all([
+        fetchAll(() => supabase.from('patients').select('*').order('created_at', { ascending: false })),
+        fetchAll(() => supabase.from('treatments').select('*').order('created_at', { ascending: true })),
+        fetchAll(() => supabase.from('staff').select('*').order('created_at', { ascending: true })),
+        fetchAll(() => supabase.from('sessions').select('*, patient:patients(id, full_name, phone, total_sessions), treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color)').order('session_date', { ascending: true })),
+        fetchAll(() => supabase.from('payments').select('*, patient:patients(id, full_name, phone, email), session:sessions(id, session_date, session_time, treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color))').order('payment_date', { ascending: false })),
+        fetchAll(() => supabase.from('session_requests').select('*, patient:patients(id, full_name, phone), treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color)').order('created_at', { ascending: false })),
       ]);
 
-      // Başka kliniklere ait olan patient ID'lerini haritala
-      const otherClinicsPatients = new Set();
-      let freshCurrentClinic = clinic;
-      (clRes.data || []).forEach(c => {
-        if (c.id === clinic.id) {
-          freshCurrentClinic = { ...clinic, working_schedule: c.working_schedule || clinic.working_schedule, working_days: c.working_days || clinic.working_days };
-        } else {
-          const cWs = c.working_schedule || c.working_days || {};
-          if (Array.isArray(cWs.tenant_patient_ids)) {
-            cWs.tenant_patient_ids.forEach(pid => otherClinicsPatients.add(pid));
-          }
-        }
-      });
-
-      const isolated = filterTenantData(
-        freshCurrentClinic,
-        {
-          patients: pRes.data || [],
-          treatments: tRes.data || [],
-          staff: staffRes.data || [],
-          sessions: sRes.data || [],
-          payments: payRes.data || [],
-          requests: reqRes.data || []
-        },
-        otherClinicsPatients
-      );
-
-      setPatients(isolated.patients);
-      setTreatments(isolated.treatments);
-      setStaff(isolated.staff);
-      setSessions(isolated.sessions);
-      setPayments(isolated.payments);
+      setPatients(pRows.map((p) => ({ ...p, notes: cleanClientNotes(p.notes) })));
+      setTreatments(tRows);
+      setStaff(staffRows);
+      setSessions(sRows);
+      setPayments(payRows);
       requestsLoadedRef.current = true;
-      setRequests(isolated.requests);
+      setRequests(reqRows);
     } catch (e) {
+      // Ekrandaki son veriler korunur; arka plan denemesinde kullanıcı rahatsız edilmez
       console.error('Veri çekme hatası:', e);
+      if (showSpinner && e.response?.status !== 401) toast.error(errorText(e, 'Veriler yüklenemedi. Lütfen yenileyin.'), 'Yüklenemedi');
     } finally {
       if (showSpinner) setLoading(false);
     }
   };
 
   const handleClinicUpdated = (rawClinic) => {
-    const { password: _pw, ...updatedClinic } = rawClinic || {};
+    const { password: _pw, notes: _notes, ...updatedClinic } = rawClinic || {};
     localStorage.setItem('fizyo_clinic', JSON.stringify(updatedClinic));
     setClinic(updatedClinic);
   };
@@ -493,8 +490,8 @@ function PanelApp() {
               </div>
             ) : (
               <>
-                {activeTab === 'dashboard'  && <Dashboard clinic={clinic} patients={patients} sessions={sessions} payments={payments} requests={requests} onPatientClick={openPatientDetail} onNavigateToRequests={() => setActiveTab('requests')} setActiveTab={setActiveTab} />}
-                {activeTab === 'patients'   && <Patients clinic={clinic} patients={patients} sessions={sessions} payments={payments} staff={staff} treatments={treatments} selectedPatientId={selectedPatientId} setSelectedPatientId={setSelectedPatientId} refresh={fetchData} />}
+                {activeTab === 'dashboard'  && <Dashboard clinic={clinic} activeUser={activeUser} patients={patients} sessions={sessions} payments={payments} requests={seesRequests ? requests : []} onPatientClick={openPatientDetail} onNavigateToRequests={() => setActiveTab('requests')} setActiveTab={setActiveTab} />}
+                {activeTab === 'patients'   && <Patients clinic={clinic} activeUser={activeUser} patients={patients} sessions={sessions} payments={payments} staff={staff} treatments={treatments} selectedPatientId={selectedPatientId} setSelectedPatientId={setSelectedPatientId} refresh={fetchData} />}
                 {activeTab === 'treatments' && <Treatments clinic={clinic} treatments={treatments} staff={staff} refresh={fetchData} />}
                 {activeTab === 'staff'      && <Staff clinic={clinic} staff={staff} treatments={treatments} refresh={fetchData} />}
                 {activeTab === 'sessions'   && <Sessions clinic={clinic} staff={staff} sessions={sessions} requests={requests} patients={patients} treatments={treatments} refresh={() => fetchData(false)} onPatientClick={openPatientDetail} activeUser={activeUser} />}

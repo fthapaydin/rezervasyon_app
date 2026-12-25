@@ -9,9 +9,10 @@ import {
 import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { 
-  getDefaultTabsForRole, getStaffAllowedTabs, syncStaffMetaToClinic,
-  getTreatmentAssignedStaff, syncTreatmentStaffToClinic, getStaffAssignedTreatments
+  getDefaultTabsForRole, getStaffAllowedTabs, getTreatmentAssignedStaff, MANAGER_ONLY_TABS
 } from '../lib/rbacUtils';
+import { changeAssignment, givesTreatment } from '../lib/assignments';
+import { errorText, mustAffect } from '../lib/dbErrors';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
 import { visibleNavigation } from '../lib/navigation';
 
@@ -58,6 +59,8 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
     assigned_treatment_ids: [],
   });
 
+  const roleTabOptions = formData.role === 'admin' ? tabOptions : tabOptions.filter((t) => !MANAGER_ONLY_TABS.includes(t.id));
+
   const openAdd = () => {
     setModalMode('add');
     setSelectedStaff(null);
@@ -78,8 +81,8 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
   const openEdit = (member) => {
     setModalMode('edit');
     setSelectedStaff(member);
-    const tabs = getStaffAllowedTabs(member, clinic);
-    const assignedTreats = getStaffAssignedTreatments(member.id, treatments, clinic).map(t => t.id);
+    const tabs = getStaffAllowedTabs(member);
+    const assignedTreats = treatments.filter((t) => givesTreatment(t, member.id, staff)).map(t => t.id);
     setFormData({
       full_name: member.full_name || '',
       role: member.role || 'therapist',
@@ -146,10 +149,16 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
       return;
     }
 
+    if (formData.role !== 'admin' && !formData.allowed_tabs?.length) {
+      toast.error('En az bir bölüm seçin.', 'Yetki');
+      return;
+    }
+
     setSubmitting(true);
     try {
       let targetStaffId = selectedStaff?.id;
       const { assigned_treatment_ids, password: _password, ...cleanFormData } = formData;
+      cleanFormData.email = cleanFormData.email?.trim().toLowerCase() || null;
 
       if (modalMode === 'add') {
         const payload = {
@@ -158,64 +167,14 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
           is_active: true,
         };
 
-        let { data, error } = await supabase.from('staff').insert([payload]).select();
-
-        // Eğer veritabanında allowed_tabs kolonu henüz eklenmemişse
-        if (error && error.message?.includes('allowed_tabs')) {
-          delete payload.allowed_tabs;
-          const retry = await supabase.from('staff').insert([payload]).select();
-          data = retry.data;
-          error = retry.error;
-        }
-
-        if (error) {
-          // Backend API fallback
-          try {
-            const apiRes = await axios.post(`${API_URL}/staff`, { ...payload, clinic_id: clinic?.id });
-            targetStaffId = apiRes.data?.id;
-          } catch (apiErr) {
-            throw new Error(apiErr.response?.data?.error || error.message);
-          }
-        } else if (data?.[0]) {
-          targetStaffId = data[0].id;
-        }
-
-        // Yedek JSONB senkronizasyonu
-        if (targetStaffId) {
-          await syncStaffMetaToClinic(clinic, targetStaffId, {
-            allowed_tabs: formData.allowed_tabs
-          });
-        }
+        const { data, error } = await supabase.from('staff').insert([payload]).select('id').single();
+        if (error) throw error;
+        targetStaffId = data.id;
 
         toast.success(`"${formData.full_name}" ekibe eklendi.`, 'Kaydedildi');
       } else {
         const payload = { ...cleanFormData };
-        let { error } = await supabase
-          .from('staff')
-          .update(payload)
-          .eq('id', selectedStaff.id);
-
-        if (error && error.message?.includes('allowed_tabs')) {
-          delete payload.allowed_tabs;
-          const retry = await supabase
-            .from('staff')
-            .update(payload)
-            .eq('id', selectedStaff.id);
-          error = retry.error;
-        }
-
-        if (error) {
-          try {
-            await axios.put(`${API_URL}/staff/${selectedStaff.id}`, payload);
-          } catch (apiErr) {
-            throw new Error(apiErr.response?.data?.error || error.message);
-          }
-        }
-
-        // Yedek JSONB senkronizasyonu
-        await syncStaffMetaToClinic(clinic, selectedStaff.id, {
-          allowed_tabs: formData.allowed_tabs
-        });
+        await mustAffect(supabase.from('staff').update(payload).eq('id', selectedStaff.id));
 
         toast.success(`"${formData.full_name}" güncellendi.`, 'Güncellendi');
       }
@@ -230,30 +189,21 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
 
       // Hizmet / Tedavi Atamalarını Senkronize Et
       if (targetStaffId && (formData.role === 'therapist' || formData.role === 'admin')) {
-        const selectedTreatIds = formData.assigned_treatment_ids || [];
+        const team = staff.some((s) => s.id === targetStaffId) ? staff : [...staff, { id: targetStaffId, role: formData.role }];
+        const selected = formData.assigned_treatment_ids || [];
+        const blocked = [];
         for (const tr of treatments) {
-          const currentStaff = getTreatmentAssignedStaff(tr, clinic);
-          const shouldHave = selectedTreatIds.includes(tr.id);
-          const doesHave = currentStaff.includes(targetStaffId);
-
-          if (shouldHave && !doesHave) {
-            const updatedStaff = [...currentStaff, targetStaffId];
-            const { error: assignErr } = await supabase.from('treatments').update({ assigned_staff_ids: updatedStaff }).eq('id', tr.id);
-            if (assignErr) throw assignErr;
-            await syncTreatmentStaffToClinic(clinic, tr.id, updatedStaff);
-          } else if (!shouldHave && doesHave) {
-            const updatedStaff = currentStaff.filter(id => id !== targetStaffId);
-            const { error: assignErr } = await supabase.from('treatments').update({ assigned_staff_ids: updatedStaff }).eq('id', tr.id);
-            if (assignErr) throw assignErr;
-            await syncTreatmentStaffToClinic(clinic, tr.id, updatedStaff);
-          }
+          const change = changeAssignment(tr, targetStaffId, selected.includes(tr.id), team);
+          if (change?.blocked) blocked.push(tr.name);
+          else if (change) await mustAffect(supabase.from('treatments').update({ assigned_staff_ids: change.ids }).eq('id', tr.id));
         }
+        if (blocked.length) toast.warning(`${blocked.join(', ')}: bu hizmeti veren başka kimse yok, atama değişmedi.`, 'Hizmet ataması');
       }
 
       setShowModal(false);
       refresh();
     } catch (err) {
-      toast.error(err.message || 'Kayıt sırasında hata oluştu.', 'Hata');
+      toast.error(errorText(err, 'Kaydedilemedi.'), 'Hata');
     } finally {
       setSubmitting(false);
     }
@@ -268,19 +218,15 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
     }
     setDeleting(true);
     try {
-      const { error } = await supabase.from('staff').delete().eq('id', staffToDelete.id);
-      if (error) {
-        await axios.delete(`${API_URL}/staff/${staffToDelete.id}`);
-      }
+      await mustAffect(supabase.from('staff').delete().eq('id', staffToDelete.id));
 
       // Tedavi atamalarından da temizle
       for (const tr of treatments) {
-        const currentStaff = getTreatmentAssignedStaff(tr, clinic);
+        const currentStaff = getTreatmentAssignedStaff(tr);
         if (currentStaff.includes(staffToDelete.id)) {
           const updatedStaff = currentStaff.filter(id => id !== staffToDelete.id);
           const { error: assignErr } = await supabase.from('treatments').update({ assigned_staff_ids: updatedStaff }).eq('id', tr.id);
           if (assignErr) throw assignErr;
-          await syncTreatmentStaffToClinic(clinic, tr.id, updatedStaff);
         }
       }
 
@@ -289,7 +235,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
       setStaffToDelete(null);
       refresh();
     } catch (err) {
-      toast.error(err.message || 'Silme işlemi sırasında hata oluştu.', 'Hata');
+      toast.error(errorText(err, 'Silinemedi.'), 'Hata');
     } finally {
       setDeleting(false);
     }
@@ -333,8 +279,8 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
           staff.map((member) => {
             const roleInfo = ROLE_MAP[member.role] || ROLE_MAP.therapist;
             const RoleIcon = roleInfo.icon;
-            const staffTabs = getStaffAllowedTabs(member, clinic);
-            const memberTreatments = getStaffAssignedTreatments(member.id, treatments, clinic);
+            const staffTabs = getStaffAllowedTabs(member);
+            const memberTreatments = treatments.filter((t) => givesTreatment(t, member.id, staff));
 
             return (
               <div
@@ -412,13 +358,13 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                         </span>
                         <span className="font-bold text-slate-700">
                           {memberTreatments.length > 0 ? (
-                            `${memberTreatments.length}`
+                            memberTreatments.length === treatments.length ? 'Hepsi' : `${memberTreatments.length}`
                           ) : (
                             <span className="text-amber-600 font-normal">Atanmadı</span>
                           )}
                         </span>
                       </div>
-                      {memberTreatments.length > 0 ? (
+                      {memberTreatments.length === treatments.length ? null : memberTreatments.length > 0 ? (
                         <div className="flex flex-wrap gap-1 mt-1">
                           {memberTreatments.slice(0, 3).map((t) => (
                             <span
@@ -692,13 +638,13 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                       <span>Erişebileceği bölümler</span>
                     </label>
                     <p className="text-[11px] text-gray-400">
-                      Menüde görünecek bölümleri seçin.
+                      {formData.role === 'admin' ? 'Yönetici bütün bölümleri açabilir.' : 'Ekip ve ayarlar yalnızca yönetici rolünde açılır.'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setFormData({ ...formData, allowed_tabs: tabOptions.map(t => t.id) })}
+                      onClick={() => setFormData({ ...formData, allowed_tabs: roleTabOptions.map(t => t.id) })}
                       className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 hover:underline cursor-pointer"
                     >
                       Tümü
@@ -715,7 +661,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {tabOptions.map((tab) => {
+                  {roleTabOptions.map((tab) => {
                     const isChecked = formData.allowed_tabs?.includes(tab.id);
                     return (
                       <label

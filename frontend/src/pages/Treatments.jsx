@@ -1,14 +1,12 @@
 import { useState } from 'react';
-import axios from 'axios';
 import { supabase } from '../lib/supabase';
 import { Plus, X, Clock, Wallet, Pencil, Trash2, Activity, Users, CheckCircle2 } from 'lucide-react';
 import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import EmptyState from '../components/ui/EmptyState';
-import { API_URL } from '../lib/api';
-import { getTreatmentAssignedStaff, syncTreatmentStaffToClinic } from '../lib/rbacUtils';
+import { getTreatmentAssignedStaff } from '../lib/rbacUtils';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
-import { bindTreatmentToClinic } from '../lib/tenantIsolation';
+import { errorText, mustAffect } from '../lib/dbErrors';
 
 export default function Treatments({ clinic, treatments = [], staff = [], refresh }) {
   const { toast } = useToast();
@@ -40,7 +38,6 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
 
     setSubmitting(true);
     try {
-      let savedTreatmentId = editItem?.id;
       const payload = {
         name: formData.name.trim(),
         price: Number(formData.price || 0),
@@ -49,75 +46,12 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
       };
 
       if (editItem) {
-        // 1. Doğrudan Supabase ile güncelle
-        let { data, error } = await supabase
-          .from('treatments')
-          .update(payload)
-          .eq('id', editItem.id)
-          .select();
-
-        // Eğer veritabanında henüz assigned_staff_ids veya clinic_id kolonu yoksa
-        if (error && (error.message?.includes('assigned_staff_ids') || error.message?.includes('clinic_id'))) {
-          const cleanPayload = {
-            name: payload.name,
-            price: payload.price,
-            duration_minutes: payload.duration_minutes,
-          };
-          const retry = await supabase.from('treatments').update(cleanPayload).eq('id', editItem.id).select();
-          data = retry.data;
-          error = retry.error;
-        }
-
-        if (error) {
-          // Backend API fallback
-          try {
-            await axios.put(`${API_URL}/treatments/${editItem.id}`, formData);
-          } catch (apiErr) {
-            throw new Error(apiErr.response?.data?.error || error.message);
-          }
-        }
-
+        await mustAffect(supabase.from('treatments').update(payload).eq('id', editItem.id));
         toast.success(`"${formData.name}" güncellendi.`, 'Güncellendi');
       } else {
-        // 1. Doğrudan Supabase ile ekle
-        let { data, error } = await supabase
-          .from('treatments')
-          .insert([payload])
-          .select();
-
-        if (error && (error.message?.includes('assigned_staff_ids') || error.message?.includes('clinic_id'))) {
-          const cleanPayload = {
-            name: payload.name,
-            price: payload.price,
-            duration_minutes: payload.duration_minutes,
-          };
-          const retry = await supabase.from('treatments').insert([cleanPayload]).select();
-          data = retry.data;
-          error = retry.error;
-        }
-
-        if (error) {
-          // Backend API fallback
-          try {
-            const res = await axios.post(`${API_URL}/treatments`, {
-              ...formData,
-              clinic_id: clinic?.id,
-            });
-            savedTreatmentId = res.data?.id;
-          } catch (apiErr) {
-            throw new Error(apiErr.response?.data?.error || error.message);
-          }
-        } else if (data?.[0]) {
-          savedTreatmentId = data[0].id;
-        }
-
+        const { error } = await supabase.from('treatments').insert([payload]);
+        if (error) throw error;
         toast.success(`"${formData.name}" eklendi.`, 'Eklendi');
-      }
-
-      // Her durumda yedek JSONB senkronizasyonunu ve tenant bağını da yap
-      if (savedTreatmentId) {
-        await syncTreatmentStaffToClinic(clinic, savedTreatmentId, formData.assigned_staff_ids || []);
-        await bindTreatmentToClinic(clinic, savedTreatmentId);
       }
 
       setShowForm(false);
@@ -125,7 +59,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
       setFormData({ name: '', price: '', duration_minutes: 60, assigned_staff_ids: [] });
       refresh();
     } catch (err) {
-      toast.error(err.message || err.response?.data?.error || 'İşlem sırasında hata oluştu', 'Hata');
+      toast.error(errorText(err, 'Kaydedilemedi.'), 'Hata');
     } finally {
       setSubmitting(false);
     }
@@ -133,7 +67,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
 
   const handleEditClick = (t) => {
     setEditItem(t);
-    const assigned = getTreatmentAssignedStaff(t, clinic);
+    const assigned = getTreatmentAssignedStaff(t);
     setFormData({ 
       name: t.name, 
       price: t.price, 
@@ -152,21 +86,13 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
     }
     setDeleting(true);
     try {
-      const { error } = await supabase
-        .from('treatments')
-        .delete()
-        .eq('id', itemToDelete.id);
-
-      if (error) {
-        await axios.delete(`${API_URL}/treatments/${itemToDelete.id}`);
-      }
-
+      await mustAffect(supabase.from('treatments').delete().eq('id', itemToDelete.id));
       toast.success(`"${itemToDelete.name}" silindi.`, 'Silindi');
       setShowDeleteModal(false);
       setItemToDelete(null);
       refresh();
     } catch (err) {
-      toast.error(err.message || err.response?.data?.error || 'Silme sırasında hata oluştu.', 'Hata');
+      toast.error(errorText(err, 'Silinemedi.'), 'Hata');
     } finally {
       setDeleting(false);
     }
@@ -352,7 +278,7 @@ export default function Treatments({ clinic, treatments = [], staff = [], refres
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {treatments.map(t => {
-            const assigned = getTreatmentAssignedStaff(t, clinic);
+            const assigned = getTreatmentAssignedStaff(t);
             const matchedStaff = staff.filter(s => assigned.includes(s.id));
 
             return (

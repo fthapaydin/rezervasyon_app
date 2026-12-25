@@ -296,3 +296,11 @@
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-emerald-500) 15%, transparent);
   }
 }
+
+/* Karekod gibi tek parça yazdırılan alanlar: .print-area varsa yalnızca o basılır */
+@media print {
+  body:has(.print-area) * { visibility: hidden; }
+  body:has(.print-area) .print-area,
+  body:has(.print-area) .print-area * { visibility: visible; }
+  .print-area { position: fixed; inset: 0; margin: auto; height: max-content; border: 0 !important; }
+}
