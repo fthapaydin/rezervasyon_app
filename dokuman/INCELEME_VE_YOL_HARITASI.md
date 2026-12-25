@@ -435,7 +435,7 @@ Dal: üç uygulamada da `arayuz-moduler`.
 - Gece yarısını geçen mesai (örn. 01:00'e kadar) desteklenmiyor; halı saha için gerekebilir.
 - Borç, hizmetin bugünkü fiyatından hesaplanır; fiyat değişince eski borçlar da değişir. Randevuya fiyat yazılmalı.
 - "Gelmedi" işaretlenen ve henüz gelmemiş randevu borca yazılmaya devam ediyor; işletme kararı gerekiyor.
-- Panelde eski bir süper admin (`pages/SuperAdmin.jsx`) ve randevu sayfası (`PatientPortal.jsx`) duruyor; ayrı uygulamalar varken kaldırılmalı veya yönlendirilmeli.
+- Panelde eski randevu sayfası (`PatientPortal.jsx`) duruyor; ayrı uygulama varken kaldırılmalı veya yönlendirilmeli. Eski süper admin sayfası kaldırıldı (26.12.2026).
 - Randevu sitesinde takvim "Fark etmez" sunuyor, form yine de personel seçtiriyor.
 - Backend'de yalnızca geliştirmede kullanılan nodemon için orta seviye iki güvenlik uyarısı var.
 - KVKK, gizlilik ve sözleşme sayfaları yok; tanıtım sayfasındaki tıklanmayan metinler kaldırıldı.
@@ -455,9 +455,6 @@ Kurallar ve her birinin durumu: `dokuman/SPEC.md`. Yeni işte önce kural yazıl
 4. [ ] Backend `.env` dosyasına `BOOKING_URL` eklenecek (yoksa `https://randevu.fizyotim.com`).
 5. [ ] Barındırma Apache değilse `.htaccess` içindeki güvenlik başlıkları oranın ayarlarına yazılacak.
 6. [ ] Personel yetkileri gözden geçirilecek: ödeme yetkisi olmayan artık tutar görmez, ekip ve ayarları yalnızca yönetici rolü açar.
-
-**Karar bekleyenler**
-- Paneldeki eski süper admin sayfası (`pages/SuperAdmin.jsx`) hâlâ `/superadmin` ve `/admin` adreslerinde açılıyor; kaldırılıp ayrı süper admin uygulamasına yönlendirilsin mi?
 
 ### Fiyatlandırma önerisi
 Bugünkü fiyat (₺250/ay) incelenen Türk rakiplerin ücretli paketlerinin çok altında (₺500–3.480). Otomatik hatırlatma gelmeden fiyat artırmak zor; geldiğinde aşağıdaki paketler rakiplerin yine altında kalır. RandevuNet ücretsiz olduğu için yalnızca ucuzlukla satış yapmak da yeterli değil.

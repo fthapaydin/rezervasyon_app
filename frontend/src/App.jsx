@@ -21,7 +21,6 @@ import Reports from './pages/Reports';
 import Requests from './pages/Requests';
 import Settings from './pages/Settings';
 import PatientPortal from './pages/PatientPortal';
-import SuperAdmin from './pages/SuperAdmin';
 import NotFound from './pages/NotFound';
 import { getClinicSectorConfig, SECTOR_LIST, setMarketingSectorKey } from './lib/sectorUtils';
 import { cleanClientNotes } from './lib/tenantIsolation';
@@ -52,7 +51,6 @@ function App() {
     </>
   );
   if (rawPath === '/portal' || hostname.startsWith('randevu.')) return page(<PatientPortal />);
-  if (rawPath === '/superadmin' || rawPath === '/admin' || hostname.startsWith('admin.')) return page(<SuperAdmin />);
   if (!['/', '/login', '/index.html'].includes(rawPath)) {
     return page(<NotFound onGoHome={() => { window.location.href = '/'; }} />);
   }
