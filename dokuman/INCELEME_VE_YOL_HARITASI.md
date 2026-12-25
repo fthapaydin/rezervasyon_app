@@ -457,7 +457,7 @@ Kurallar ve her birinin durumu: `dokuman/SPEC.md`. Yeni işte önce kural yazıl
 6. [ ] Personel yetkileri gözden geçirilecek: ödeme yetkisi olmayan artık tutar görmez, ekip ve ayarları yalnızca yönetici rolü açar.
 
 **Karar bekleyenler**
-- Paneldeki eski `pages/SuperAdmin.jsx`, `DiagnosticsModal` ve süper admin deposundaki tek seferlik betikler (`update*.cjs`, `update1.js`, `update2.js`, `replace.py`, `fix_clinics.cjs`) silinsin mi?
+- Paneldeki eski süper admin sayfası (`pages/SuperAdmin.jsx`) hâlâ `/superadmin` ve `/admin` adreslerinde açılıyor; kaldırılıp ayrı süper admin uygulamasına yönlendirilsin mi?
 
 ### Fiyatlandırma önerisi
 Bugünkü fiyat (₺250/ay) incelenen Türk rakiplerin ücretli paketlerinin çok altında (₺500–3.480). Otomatik hatırlatma gelmeden fiyat artırmak zor; geldiğinde aşağıdaki paketler rakiplerin yine altında kalır. RandevuNet ücretsiz olduğu için yalnızca ucuzlukla satış yapmak da yeterli değil.
