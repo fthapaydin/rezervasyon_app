@@ -20,6 +20,7 @@ const seen = [];
 const staffRow = { id: 's1', clinic_id: C, full_name: 'Personel', email: 'p@x.com', role: 'secretary', is_active: true, allowed_tabs: ['sessions', 'settings'] };
 const staffCred = { id: 'k2', clinic_id: C, staff_id: 's1', email: 'p@x.com', password_hash: hash };
 let failStaffInsert = false;
+let trial = {};
 // Sahte PostgREST
 http.createServer((req, res) => {
   let body = ''; req.on('data', d => body += d); req.on('end', () => {
@@ -38,7 +39,7 @@ http.createServer((req, res) => {
     }
     if (u.startsWith('/rest/v1/clinics') && req.method === 'POST') return res.end(JSON.stringify({ ...JSON.parse(body)[0], id: 'yeni', notes: 'gizli not' }));
     if (u.startsWith('/rest/v1/clinics') && req.method === 'PATCH') { res.statusCode = 409; return res.end(JSON.stringify({ code: '23505', message: 'duplicate key value violates unique constraint "clinics_slug_key"' })); }
-    if (u.startsWith('/rest/v1/clinics')) return res.end(JSON.stringify({ id: C, name: 'B', email: 'b@x.com', password: '[tasindi]', status: 'aktif', notes: 'süper admin notu', whatsapp_api_key: 'EAAGacikanahtar9876', working_days: { staff_meta: { s1: { password: 'gizli', allowed_tabs: ['x'] } } } }));
+    if (u.startsWith('/rest/v1/clinics')) return res.end(JSON.stringify({ id: C, name: 'B', email: 'b@x.com', password: '[tasindi]', status: 'aktif', trial_ends_at: null, ...trial, notes: 'süper admin notu', whatsapp_api_key: 'EAAGacikanahtar9876', working_days: { staff_meta: { s1: { password: 'gizli', allowed_tabs: ['x'] } } } }));
     if (u.startsWith('/rest/v1/patients')) return res.end('[]');
     // Veritabanındaki çakışma tetikleyicisi her eklemeyi reddediyormuş gibi
     if (u.startsWith('/rest/v1/sessions') && req.method === 'POST') { res.statusCode = 409; return res.end(JSON.stringify({ code: '23P01', message: 'session_conflict', details: 'staff', hint: null })); }
@@ -96,6 +97,12 @@ http.createServer((req, res) => {
   ok(r.status === 401, 'kapatılan personelin oturumu yenilenmiyor');
   r = await call('PUT', '/api/auth/password', { current_password: 'dogru-sifre-1', new_password: 'yeni-sifre-1' }, token);
   ok(r.status === 200 && jwt.verify(r.body.token, process.env.SUPABASE_JWT_SECRET).clinic_id === C, 'şifre değişince yeni oturum dönüyor');
+  trial = { status: 'deneme', trial_ends_at: new Date(Date.now() - 1000).toISOString() };
+  r = await call('POST', '/api/whatsapp/send-template', { to_phone: '05551112233', type: 'reminder' }, token);
+  ok(r.status === 403 && /Deneme süreniz bitti/.test(r.body.error), 'süresi biten denemede WhatsApp gönderilmiyor');
+  r = await call('GET', '/api/auth/me', null, token);
+  ok(r.status === 200, 'süresi biten denemede giriş açık kalıyor');
+  trial = {};
   cred.password_changed_at = new Date(Date.now() + 60000).toISOString();
   r = await call('GET', '/api/auth/me', null, token);
   ok(r.status === 401, 'şifre değişiminden önceki oturum yenilenmiyor');

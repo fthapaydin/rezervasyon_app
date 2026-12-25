@@ -484,7 +484,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
     } catch (err) {
       console.error('Randevu kopyalama hatası:', err);
       if (isConflictError(err)) toast.warning(DB_CONFLICT_MESSAGE, 'Saat dolu');
-      else toast.error(err.message || 'Kopyalanamadı.', 'Hata');
+      else toast.error(errorText(err, 'Kopyalanamadı.'), 'Hata');
     } finally {
       setCopying(false);
     }
@@ -539,7 +539,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       if (refresh) refresh();
     } catch (err) {
       console.error('Paket yenileme hatası:', err);
-      toast.error(err.message || 'Paket eklenemedi.', 'Hata');
+      toast.error(errorText(err, 'Paket eklenemedi.'), 'Hata');
     } finally {
       setRenewing(false);
     }
@@ -621,7 +621,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       toast.success('Kaydedildi.', 'Kaydedildi');
       await fetchPatientDetail();
     } catch (err) {
-      toast.error(err.message || 'Ölçüm verileri kaydedilemedi.', 'Hata');
+      toast.error(errorText(err, 'Ölçüm verileri kaydedilemedi.'), 'Hata');
     } finally {
       setSavingClinical(false);
     }

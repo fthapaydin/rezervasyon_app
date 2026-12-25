@@ -26,6 +26,8 @@ import NotFound from './pages/NotFound';
 import { getClinicSectorConfig, SECTOR_LIST, setMarketingSectorKey } from './lib/sectorUtils';
 import { cleanClientNotes } from './lib/tenantIsolation';
 import { errorText, fetchAll } from './lib/dbErrors';
+import { trialEnded } from './lib/trial';
+import UpgradeModal from './components/UpgradeModal';
 import { buildSectorDemoDataset } from './lib/demoSandboxData';
 import OfflineBanner from './components/common/OfflineBanner';
 
@@ -80,6 +82,7 @@ function PanelApp() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showAnnouncementsModal, setShowAnnouncementsModal] = useState(false);
+  const [showUpgrade, setShowUpgrade] = useState(false);
 
   const [patients, setPatients] = useState([]);
   const [treatments, setTreatments] = useState([]);
@@ -173,6 +176,7 @@ function PanelApp() {
     return () => clearInterval(pollTimer);
   }, [clinic?.id, clinic?.is_demo_sandbox]);
 
+  const isManager = !activeUser || activeUser.role === 'admin';
   // Talepler bölümü kapalı olan personele bildirim ve kısayol da gösterilmez
   const seesRequests = isTabEnabled(clinic, 'requests')
     && (activeUser?.role === 'admin' || !Array.isArray(activeUser?.allowed_tabs) || activeUser.allowed_tabs.includes('requests'));
@@ -257,7 +261,7 @@ function PanelApp() {
     if (showSpinner) setLoading(true);
     try {
       const { data: clinicRow, error: clinicError } = await supabase
-        .from('clinics').select('id, working_schedule, working_days').eq('id', clinic.id).maybeSingle();
+        .from('clinics').select('id, status, plan, trial_ends_at').eq('id', clinic.id).maybeSingle();
       if (clinicError) throw clinicError;
       // Kendi işletmesini okuyamayan oturum iptal edilmiştir (hesap kapatıldı ya da şifre değişti):
       // sunucu 401 döner ve setSessionExpiredHandler çıkış yaptırır
@@ -265,6 +269,10 @@ function PanelApp() {
         await refreshSession();
         return;
       }
+
+      // Süper admin aboneliği başlattığında ya da süreyi uzattığında panel kendiliğinden açılsın
+      setClinic((prev) => (prev && (prev.status !== clinicRow.status || prev.plan !== clinicRow.plan || prev.trial_ends_at !== clinicRow.trial_ends_at)
+        ? { ...prev, ...clinicRow } : prev));
 
       const [pRows, tRows, staffRows, sRows, payRows, reqRows] = await Promise.all([
         fetchAll(() => supabase.from('patients').select('*').order('created_at', { ascending: false })),
@@ -444,6 +452,22 @@ function PanelApp() {
 
         <AnnouncementBanner onOpenModal={() => setShowAnnouncementsModal(true)} />
 
+        {trialEnded(clinic) && (
+          <div role="status" className={`px-4 md:px-8 py-2.5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[13px] shrink-0 ${isDark ? 'bg-gray-900 border-gray-800 text-gray-300' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+            <p>
+              <span className="font-medium">Deneme süreniz bitti.</span>{' '}
+              Kayıtlarınızı görebilirsiniz; yeni kayıt ve değişiklik kapalı, randevu sayfanız yeni talep almıyor.
+              {!isManager && ' Devam etmek için işletme yöneticinize haber verin.'}
+            </p>
+            {isManager && (
+              <button type="button" onClick={() => setShowUpgrade(true)} className="h-8 px-3.5 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white font-medium shrink-0 cursor-pointer">
+                Aboneliği başlat
+              </button>
+            )}
+          </div>
+        )}
+        {showUpgrade && <UpgradeModal clinic={clinic} onClose={() => setShowUpgrade(false)} />}
+
         {clinic?.is_demo_sandbox && (
           <div className={`px-4 md:px-8 py-2 border-b flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-[13px] shrink-0 ${isDark ? 'bg-gray-900 border-gray-800 text-gray-300' : 'bg-emerald-50 border-emerald-100 text-gray-700'}`}>
             <div className="flex items-center gap-3 min-w-0">
@@ -490,7 +514,7 @@ function PanelApp() {
               </div>
             ) : (
               <>
-                {activeTab === 'dashboard'  && <Dashboard clinic={clinic} activeUser={activeUser} patients={patients} sessions={sessions} payments={payments} requests={seesRequests ? requests : []} onPatientClick={openPatientDetail} onNavigateToRequests={() => setActiveTab('requests')} setActiveTab={setActiveTab} />}
+                {activeTab === 'dashboard'  && <Dashboard clinic={clinic} activeUser={activeUser} patients={patients} sessions={sessions} payments={payments} requests={seesRequests ? requests : []} onPatientClick={openPatientDetail} onNavigateToRequests={() => setActiveTab('requests')} onUpgrade={() => setShowUpgrade(true)} setActiveTab={setActiveTab} />}
                 {activeTab === 'patients'   && <Patients clinic={clinic} activeUser={activeUser} patients={patients} sessions={sessions} payments={payments} staff={staff} treatments={treatments} selectedPatientId={selectedPatientId} setSelectedPatientId={setSelectedPatientId} refresh={fetchData} />}
                 {activeTab === 'treatments' && <Treatments clinic={clinic} treatments={treatments} staff={staff} refresh={fetchData} />}
                 {activeTab === 'staff'      && <Staff clinic={clinic} staff={staff} treatments={treatments} refresh={fetchData} />}

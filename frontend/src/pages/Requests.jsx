@@ -1,3 +1,4 @@
+import { errorText } from '../lib/dbErrors';
 import { useState } from 'react';
 import axios from 'axios';
 import { supabase } from '../lib/supabase';
@@ -88,7 +89,7 @@ export default function Requests({ clinic, staff = [], treatments = [], requests
     } catch (err) {
       console.error('Onaylama hatası:', err);
       if (isConflictError(err)) toast.warning(DB_CONFLICT_MESSAGE, 'Saat dolu');
-      else toast.error(err.message || 'İşlem başarısız oldu.', 'Hata');
+      else toast.error(errorText(err, 'İşlem başarısız oldu.'), 'Hata');
     } finally {
       setProcessing(null);
     }
@@ -111,7 +112,7 @@ export default function Requests({ clinic, staff = [], treatments = [], requests
       refresh();
     } catch (err) {
       console.error('Reddetme hatası:', err);
-      toast.error(err.message || 'İşlem başarısız oldu.', 'Hata');
+      toast.error(errorText(err, 'İşlem başarısız oldu.'), 'Hata');
     } finally {
       setProcessing(null);
     }

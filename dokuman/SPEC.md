@@ -85,7 +85,7 @@ Testler: `rls` = `node supabase/tests/rls.test.mjs`, `auth` = `cd backend && npm
 | SUP-5 | Silmek için işletmenin adı yazılır; pasife almanın sonucu önceden söylenir. | Düzeltildi | Tarayıcı |
 | SUP-6 | Kayıtlı bir işletmenin abonelik isteği ikinci bir hesap açmaz, var olan hesabı aktif eder. | Düzeltildi | Tarayıcı |
 | SUP-7 | Deneme bitiş tarihi görünür ve değiştirilebilir; aktif olan hesapta deneme uyarısı çıkmaz. | Düzeltildi | rls, Tarayıcı |
-| SUP-8 | Deneme süresi bitince ne olur? | Karar: şu an yalnızca uyarı çıkıyor, hesap çalışmaya devam ediyor | |
+| SUP-8 | Deneme süresi bitince hesap salt okunur olur: kayıtlar görünür, ekleme, değiştirme ve silme kapanır, randevu sayfası yeni talep almaz. Giriş, şifre değiştirme ve abonelik isteği açık kalır. Süre uzatılınca ya da hesap aktif olunca kendiliğinden açılır. | Düzeltildi | rls, auth, ayar, Tarayıcı |
 
 ## 8. Gizli bilgi ve altyapı (ALT)
 

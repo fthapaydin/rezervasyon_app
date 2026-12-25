@@ -12,6 +12,7 @@ import { findConflict, freeStaff, slotRange, splitConflicts } from '../shared/co
 import { MESSAGE_TYPES, renderMessage } from '../shared/messageUtils.js';
 import { clientBalance, listDebtors, sessionDue } from '../frontend/src/lib/balance.js';
 import { changeAssignment, givesTreatment } from '../frontend/src/lib/assignments.js';
+import { trialDaysLeft, trialEnded } from '../frontend/src/lib/trial.js';
 import { buildCsv } from '../frontend/src/lib/excelExport.js';
 import { encodeSessionNotes, getClinicLocations, getSessionLocation } from '../shared/sessionLocationUtils.js';
 
@@ -204,4 +205,14 @@ test('yeni personel herkese açık hizmeti tekeline almaz', () => {
   assert.deepEqual(changeAssignment({ assigned_staff_ids: ['a'] }, 'yeni', true, team), { ids: ['a', 'yeni'] });
   assert.deepEqual(changeAssignment({ assigned_staff_ids: ['a'] }, 'a', false, team), { blocked: true });
   assert.equal(givesTreatment({ assigned_staff_ids: ['ayrilan'] }, 'b', team), true);
+});
+
+test('deneme yalnızca bitiş anından sonra biter, aktif hesap etkilenmez', () => {
+  const now = Date.parse('2027-01-10T12:00:00Z');
+  const c = (status, trial_ends_at) => ({ status, trial_ends_at });
+  assert.equal(trialEnded(c('deneme', '2027-01-10T12:00:01Z'), now), false);
+  assert.equal(trialEnded(c('deneme', '2027-01-10T11:59:59Z'), now), true);
+  assert.equal(trialEnded(c('aktif', '2020-01-01T00:00:00Z'), now), false);
+  assert.equal(trialEnded(c('deneme', null), now), false);
+  assert.equal(trialDaysLeft(c('deneme', '2027-01-12T00:00:00Z'), now), 2);
 });

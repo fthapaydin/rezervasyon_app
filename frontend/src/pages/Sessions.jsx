@@ -18,6 +18,7 @@ import ConfirmModal from '../components/ui/ConfirmModal';
 import { API_URL } from '../lib/api';
 import { getClinicSchedule, isBreakSlot, isDayWorkingHour, getTimeSlots, slotRow } from '../lib/scheduleUtils';
 import { getTreatmentAssignedStaff } from '../lib/rbacUtils';
+import { errorText } from '../lib/dbErrors';
 import { getSessionLocation, cleanSessionNotes, encodeSessionNotes } from '../lib/sessionLocationUtils';
 import LocationSelector, { LocationBadge } from '../components/common/LocationSelector';
 import { getClinicSectorConfig, buildDirectWhatsAppUrl } from '../lib/sectorUtils';
@@ -283,7 +284,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
   const showSaveError = (err, fallback) => {
     console.error(err);
     if (isConflictError(err)) toast.warning(DB_CONFLICT_MESSAGE, 'Saat dolu');
-    else toast.error(fallback, 'Hata');
+    else toast.error(errorText(err, fallback), 'Hata');
   };
 
   const getSessionNumber = (session) => {

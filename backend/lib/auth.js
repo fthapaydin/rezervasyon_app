@@ -74,6 +74,9 @@ function validatePassword(pw) {
 
 const hashPassword = (pw) => bcrypt.hash(String(pw), 10);
 
+// Veritabanındaki _trial_ended() ile aynı: süresi biten deneme salt okunurdur
+const trialEnded = (clinic) => clinic?.status === 'deneme' && Boolean(clinic.trial_ends_at) && new Date(clinic.trial_ends_at).getTime() < Date.now();
+
 // Veritabanındaki _live_session() ile aynı: kolon, boşsa rol varsayılanı
 function allowedTabsFor(staff) {
   if (!staff || staff.role === 'admin') return ALL_TABS;
@@ -312,7 +315,7 @@ async function upsertCredential(admin, { clinicId, staffId = null, email, passwo
 }
 
 module.exports = {
-  ALL_TABS,
+  trialEnded, ALL_TABS,
   MIN_PASSWORD_LENGTH,
   isAuthConfigured,
   signSuperAdminToken,

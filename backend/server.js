@@ -105,6 +105,7 @@ function safeCompare(a, b) {
 // Kiracı kimliği yalnızca doğrulanmış token'dan gelir (x-clinic-id başlığı artık dikkate alınmaz)
 const getClinicId = (req) => req.auth?.clinic_id || null;
 
+const TRIAL_ENDED = 'Deneme süreniz bitti; kayıtlarınız duruyor ama değişiklik yapılamıyor. Devam etmek için aboneliğinizi başlatın.';
 // Veritabanı hataları kullanıcıya ham haliyle gösterilmez; ayrıntı yalnızca sunucu kaydına yazılır
 const sendError = (res, err) => {
   const text = `${err.message || ''} ${err.details || ''}`;
@@ -116,6 +117,7 @@ const sendError = (res, err) => {
     if (/email/.test(text)) return reply(409, 'Bu e-posta adresi başka bir hesapta kullanılıyor.');
     return reply(409, 'Bu kayıt zaten var.');
   }
+  if (/trial_ended/.test(text)) return reply(403, TRIAL_ENDED);
   if (err.code === '42501') {
     return reply(403, /patient_has_payments/.test(text)
       ? 'Bu kişinin tahsilat kaydı var; yalnızca ödeme yetkisi olan biri silebilir.'
@@ -767,6 +769,7 @@ app.post('/api/whatsapp/send-template', requireAuth, requireLiveSession, async (
   try {
     // Anahtar kapalı tabloda durur (20261225_02); tarayıcıya yalnızca maskesi gider
     const clinicConfig = req.live.clinic;
+    if (auth.trialEnded(clinicConfig)) return res.status(403).json({ error: TRIAL_ENDED });
     const { data: secret } = await supabase.from('clinic_private').select('whatsapp_api_key').eq('clinic_id', clinicConfig.id).maybeSingle();
     const whatsappKey = secret?.whatsapp_api_key || null;
 

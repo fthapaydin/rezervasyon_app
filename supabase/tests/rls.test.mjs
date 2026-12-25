@@ -403,6 +403,30 @@ ok(true, 'yetki migration iki kez hatasız çalışıyor');
   ok((await q(`select count(*)::int n from demo_requests where full_name='Eski Talep'`))[0].n === 1, 'ayarlardaki eski talep tabloya bir kez taşındı');
   ok(!!(await as('anon', {}, () => tryQ(`select _rate_ok('x',1,interval '1 hour')`))).err, 'sınır sayacı dışarıdan çağrılamıyor');
 
+  // --- Migration 20261225_03 (deneme bitince salt okunur) ---
+  const mig3 = fs.readFileSync(MIG + '/20261225_03_deneme_bitisi.sql', 'utf8');
+  await db.exec(mig3); await db.exec(mig3);
+  await as('authenticated', superJwt, () => q(`update clinics set status='deneme', trial_ends_at=now() + interval '1 day' where id=$1`, [B]));
+  const write = () => as('authenticated', owner, () => tryQ(`insert into patients (full_name,phone) values ('Deneme Kişi','05550001122') returning id`));
+  ok(!(await write()).err, 'deneme sürerken kayıt eklenebiliyor');
+  const patientsBefore = (await q(`select count(*)::int n from patients where clinic_id=$1`, [B]))[0].n;
+  await as('authenticated', superJwt, () => q(`update clinics set trial_ends_at=now() - interval '1 minute' where id=$1`, [B]));
+  const blocked = [await write()];
+  await as('authenticated', owner, async () => {
+    blocked.push(await tryQ(`update patients set notes='x'`), await tryQ(`delete from patients`), await tryQ(`update clinics set name='x'`),
+      await tryQ(`update staff set title='x'`), await tryQ(`insert into treatments (name,price) values ('x',1)`));
+    ok((await q(`select count(*)::int n from patients`))[0].n === patientsBefore, 'süresi biten işletme kayıtlarını görüyor, silinen yok');
+  });
+  ok(blocked.every((b) => /trial_ended/.test(b.err || '')), 'süresi biten işletme ekleyemiyor, değiştiremiyor, silemiyor ' + blocked.map((b) => b.err || 'GEÇTİ'));
+  const closed = await ip('5.5.5.5', async () => ({
+    clinic: (await q(`select public_get_clinic('berber-b') j`))[0].j,
+    booking: (await q(`select public_create_booking_request('${B}','Ayşe Kaya','05329998877',null,null,'${day}'::date,'10:00') j`))[0].j
+  }));
+  ok(closed.booking.code === 'clinic_unavailable' && closed.clinic.working_days.modules.online_booking === false && closed.clinic.working_days.slot_interval === 30, 'randevu sayfası açık kalıyor ama talep almıyor');
+  ok(!(await as('authenticated', owner, () => tryQ(`insert into demo_requests (full_name,clinic_name,phone) values ('B','[PAKET SATIN ALMA] B','1')`))).err, 'süresi biten işletme abonelik isteyebiliyor');
+  await as('authenticated', superJwt, () => q(`update clinics set status='aktif' where id=$1`, [B]));
+  ok(!(await write()).err, 'abonelik başlayınca hesap kendiliğinden açılıyor');
+
   // Süper admin silmesi
   await as('authenticated', superJwt, () => tryQ(`delete from clinics where id='${B}'`));
   ok((await q(`select count(*)::int n from patients where clinic_id=$1`, [B]))[0].n === 0, 'işletme silinince kayıtları da siliniyor');

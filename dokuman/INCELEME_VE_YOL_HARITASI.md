@@ -448,6 +448,7 @@ Kurallar ve her birinin durumu: `dokuman/SPEC.md`. Yeni işte önce kural yazıl
 
 **Yayına alırken (elle), sırayla**
 1. [ ] Önceki migration'lardan sonra `20261225_02_yetki_ve_gizlilik.sql` çalıştırılacak. **Yeni backend ve arayüzlerden önce** çalışmalı. `20261211_01` bir daha çalıştırılırsa bu da ardından yeniden çalıştırılmalı.
+   Ardından `20261225_03_deneme_bitisi.sql` çalıştırılacak. **Dikkat:** süresi çoktan bitmiş deneme hesapları o anda salt okunur olur. Kullanmaya devam eden varsa önce süper adminden süresini uzatın ya da hesabı aktif yapın. Liste: `select name, trial_ends_at from clinics where status = 'deneme' and trial_ends_at < now();`
 2. [ ] Hemen ardından backend ve üç arayüz birlikte yayına alınacak. Arada kalan sürede eski süper admin müşteri ve randevu sayılarını gösteremez.
 3. [ ] `node backend/scripts/totp-secret.js` ile anahtar üretilip sunucuya `SUPERADMIN_TOTP_SECRET` olarak eklenecek, aynı anahtar doğrulama uygulamasına girilecek. Eklenmezse giriş yalnızca şifreyle çalışır.
 4. [ ] Backend `.env` dosyasına `BOOKING_URL` eklenecek (yoksa `https://randevu.fizyotim.com`).
@@ -455,7 +456,6 @@ Kurallar ve her birinin durumu: `dokuman/SPEC.md`. Yeni işte önce kural yazıl
 6. [ ] Personel yetkileri gözden geçirilecek: ödeme yetkisi olmayan artık tutar görmez, ekip ve ayarları yalnızca yönetici rolü açar.
 
 **Karar bekleyenler**
-- Deneme süresi bitince hesap kapansın mı, yalnızca okunur mu olsun?
 - "Gelmedi" ve henüz gelmemiş randevular borca yazılsın mı?
 - Paneldeki eski `pages/SuperAdmin.jsx`, `DiagnosticsModal` ve süper admin deposundaki tek seferlik betikler (`update*.cjs`, `update1.js`, `update2.js`, `replace.py`, `fix_clinics.cjs`) silinsin mi?
 
