@@ -440,7 +440,7 @@ Dal: üç uygulamada da `arayuz-moduler`.
 - Backend'de yalnızca geliştirmede kullanılan nodemon için orta seviye iki güvenlik uyarısı var.
 - KVKK, gizlilik ve sözleşme sayfaları yok; tanıtım sayfasındaki tıklanmayan metinler kaldırıldı.
 - Ürün adı kararı (bkz. 6. Marka): sektör şablonlarında farklı adlar var, genel ad şimdilik "Fizyotim".
-- `npm test` (kök dizin) canlı veritabanında kayıt değiştiriyor; test projesi açılmadan çalıştırılmamalı.
+- `npm run test:live` bağlı veritabanında kayıt değiştirir; test projesi açılmadan çalıştırılmamalı. Günlük testler `npm test`.
 - Karekod görseli dış bir servisten (api.qrserver.com) geliyor.
 
 ### Kural incelemesi, güvenlik ve süper admin — Durum (25.12.2026): kod tamam, yayına alınmadı
@@ -449,6 +449,7 @@ Kurallar ve her birinin durumu: `dokuman/SPEC.md`. Yeni işte önce kural yazıl
 **Yayına alırken (elle), sırayla**
 1. [ ] Önceki migration'lardan sonra `20261225_02_yetki_ve_gizlilik.sql` çalıştırılacak. **Yeni backend ve arayüzlerden önce** çalışmalı. `20261211_01` bir daha çalıştırılırsa bu da ardından yeniden çalıştırılmalı.
    Ardından `20261225_03_deneme_bitisi.sql` çalıştırılacak. **Dikkat:** süresi çoktan bitmiş deneme hesapları o anda salt okunur olur. Kullanmaya devam eden varsa önce süper adminden süresini uzatın ya da hesabı aktif yapın. Liste: `select name, trial_ends_at from clinics where status = 'deneme' and trial_ends_at < now();`
+   En son `20261225_04_fiyat_ve_kendi_takvimi.sql` çalıştırılacak. Eski randevulara o günkü fiyat yazılır; yakında zam yapılacaksa önce bu çalışmalı. `20261225_02` bir daha çalıştırılırsa `03` ve `04` de yeniden çalıştırılmalı.
 2. [ ] Hemen ardından backend ve üç arayüz birlikte yayına alınacak. Arada kalan sürede eski süper admin müşteri ve randevu sayılarını gösteremez.
 3. [ ] `node backend/scripts/totp-secret.js` ile anahtar üretilip sunucuya `SUPERADMIN_TOTP_SECRET` olarak eklenecek, aynı anahtar doğrulama uygulamasına girilecek. Eklenmezse giriş yalnızca şifreyle çalışır.
 4. [ ] Backend `.env` dosyasına `BOOKING_URL` eklenecek (yoksa `https://randevu.fizyotim.com`).

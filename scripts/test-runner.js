@@ -13,6 +13,11 @@
  * 7. Demo & Randevu Başvuru Pipeline (Kalıcılık & Durum Değişimi)
  */
 
+if (!process.argv.includes('--canli-veriye-yaz')) {
+  console.error('Bu betik bağlı veritabanındaki gerçek kayıtları değiştirir. Yalnızca ayrı bir test projesinde çalıştırın:\n  npm run test:live -- --canli-veriye-yaz\nGünlük testler için: npm test');
+  process.exit(1);
+}
+
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 

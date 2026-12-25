@@ -13,7 +13,7 @@ import {
 import { exportStaffReportToExcel } from '../lib/excelExport';
 import { useToast } from '../components/ui/Toast';
 import { getClinicSectorConfig, isModuleEnabled } from '../lib/sectorUtils';
-import { isBillable } from '../lib/balance';
+import { isBillable, sessionCharge } from '../lib/balance';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#ea580c', '#6366f1'];
 
@@ -212,7 +212,7 @@ export default function Reports({
       memberSessions.forEach(s => {
         const trObj = s.treatment || treatments.find(t => t.id === s.treatment_id);
         const trName = trObj?.name || 'Belirtilmemiş';
-        const trPrice = isBillable(s) ? Number(trObj?.price || 0) : 0;
+        const trPrice = sessionCharge(s);
 
         estimatedRevenue += trPrice;
 
@@ -277,7 +277,7 @@ export default function Reports({
       unassignedSessions.forEach(s => {
         const trObj = s.treatment || treatments.find(t => t.id === s.treatment_id);
         const trName = trObj?.name || 'Belirtilmemiş';
-        const trPrice = isBillable(s) ? Number(trObj?.price || 0) : 0;
+        const trPrice = sessionCharge(s);
         estimatedRevenue += trPrice;
 
         if (!treatmentsMap[trName]) {

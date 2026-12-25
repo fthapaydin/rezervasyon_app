@@ -22,7 +22,7 @@ Testler: `rls` = `node supabase/tests/rls.test.mjs`, `auth` = `cd backend && npm
 | YET-4 | Tutarları göremeyen personelin ekranında borç, tahsilat ve tutarlı PDF yer almaz. | Düzeltildi | Tarayıcı |
 | YET-5 | Yetkisi olmayan işlem başarılıymış gibi görünmez, neden olmadığı Türkçe yazılır. | Düzeltildi | Tarayıcı |
 | YET-6 | Personelin yetkisi tek yerde durur: `staff.allowed_tabs`; boşsa rolün varsayılanı geçerlidir. | Düzeltildi | rls |
-| YET-7 | Personelin "yalnızca kendi takvimi" sınırı veritabanında da geçerlidir. | Eksik: yalnızca ekranda süzülüyor | |
+| YET-7 | Personelin "yalnızca kendi takvimi" sınırı veritabanında da geçerlidir. Kişisi seçilmemiş kayıtları herkes görür; ödeme ya da rapor yetkisi olan hepsini okur ama yalnızca kendininkini değiştirir. | Düzeltildi (`20261225_04`) | rls, settings, tarayıcı |
 
 ## 2. Giriş ve oturum (OTR)
 
@@ -44,7 +44,7 @@ Testler: `rls` = `node supabase/tests/rls.test.mjs`, `auth` = `cd backend && npm
 | RAN-3 | Gece 24:00'te kapanan işletmede 23:00-24:00 randevusu alınabilir. | Düzeltildi (siteden kayıt olan halı sahalar son saati kaybediyordu) | ayar |
 | RAN-4 | Saat aralığı seçenekleri iş türüne göre değişir. | Uyuyor | ayar |
 | RAN-5 | Takvim, kayıt sayısı ne olursa olsun bütün randevuları gösterir. | Düzeltildi (1000 kayıttan sonra en yeniler görünmüyordu) | Kod |
-| RAN-6 | Gece yarısını geçen mesai girilebilir. | Eksik | |
+| RAN-6 | Gece yarısını geçen mesai girilebilir (en geç 06:00). Taşan saatler ertesi günün başında görünür. | Düzeltildi | settings, tarayıcı |
 
 ## 4. Hizmet ve ekip (HIZ)
 
@@ -62,7 +62,7 @@ Testler: `rls` = `node supabase/tests/rls.test.mjs`, `auth` = `cd backend && npm
 | ODE-2 | Randevu silinince ona bağlı tahsilat kaybolmaz. | Düzeltildi | rls |
 | ODE-3 | Birden çok seansı kapatan tahsilat ya tümüyle yazılır ya hiç yazılmaz. | Düzeltildi (hata olursa iki kez yazılabiliyordu) | Kod |
 | ODE-4 | İptal edilen randevu borç sayılmaz; bir müşterinin fazla ödemesi başkasının borcunu kapatmaz. | Uyuyor | ayar |
-| ODE-5 | Borç, randevunun alındığı günkü fiyatla hesaplanır. | Eksik: hizmetin bugünkü fiyatı kullanılıyor | |
+| ODE-5 | Borç, randevunun alındığı günkü fiyatla hesaplanır. | Düzeltildi (`20261225_04`). Eski randevulara migration günündeki fiyat yazılır | rls, settings, tarayıcı |
 | ODE-6 | "Gelmedi" işaretlenen ve henüz gelmemiş randevular borç sayılır mı? | Karar: şu an ikisi de sayılıyor | |
 
 ## 6. Herkese açık randevu sitesi (SIT)
@@ -94,5 +94,5 @@ Testler: `rls` = `node supabase/tests/rls.test.mjs`, `auth` = `cd backend && npm
 | ALT-1 | WhatsApp anahtarı tarayıcıya gitmez, yalnızca son dört hanesi görünür. | Düzeltildi | rls, auth |
 | ALT-2 | Kullanıcıya ham veritabanı hatası gösterilmez. | Düzeltildi | auth |
 | ALT-3 | Sayfalarda yalnızca kendi kodumuz çalışır; süper admin başka siteye gömülemez. | Düzeltildi (`.htaccess`). Apache dışı barındırmada başlıklar ayrıca girilmeli | Tarayıcı |
-| ALT-4 | Mesajlar otomatik gider ve sağlayıcının kurallarına uyar. | Eksik: WhatsApp API sürümü eski, 24 saat dışındaki serbest metinler ulaşmayabilir | |
-| ALT-5 | Testler canlı veriye dokunmaz. | Eksik: kök dizindeki `npm test` canlı veritabanına yazıyor, çalıştırmayın | |
+| ALT-4 | Mesajlar otomatik gider ve sağlayıcının kurallarına uyar. | Eksik: 24 saat dışındaki serbest metinler ulaşmayabilir, onaylı şablon gerekir. API sürümü v26.0 yapıldı, gerçek mesajla denenmedi | |
+| ALT-5 | Testler canlı veriye dokunmaz. | Düzeltildi: `npm test` yalnızca ağsız testleri çalıştırır. Eski betik `npm run test:live` oldu, özel onay parametresi olmadan başlamaz | |

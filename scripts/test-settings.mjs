@@ -6,11 +6,12 @@ import {
   SECTOR_LIST, SECTOR_PRESETS, SECTOR_SLOT_INTERVALS, SLOT_INTERVAL_LABELS, getSlotInterval
 } from '../shared/sectorUtils.js';
 import {
-  dayKeyOf, fitsWorkingHours, getClinicSchedule, getTimeSlots, isBreakSlot, isDayWorkingHour, slotRow
+  dayKeyOf, fitsWorkingHours, getClinicSchedule, getTimeSlots, isBreakSlot, isDayWorkingHour, slotRow, workingSpan
 } from '../shared/scheduleUtils.js';
 import { findConflict, freeStaff, slotRange, splitConflicts } from '../shared/conflictUtils.js';
 import { MESSAGE_TYPES, renderMessage } from '../shared/messageUtils.js';
 import { clientBalance, listDebtors, sessionDue } from '../frontend/src/lib/balance.js';
+import { bookableStaff } from '../frontend/src/lib/rbacUtils.js';
 import { changeAssignment, givesTreatment } from '../frontend/src/lib/assignments.js';
 import { trialDaysLeft, trialEnded } from '../frontend/src/lib/trial.js';
 import { buildCsv } from '../frontend/src/lib/excelExport.js';
@@ -215,4 +216,40 @@ test('deneme yalnızca bitiş anından sonra biter, aktif hesap etkilenmez', () 
   assert.equal(trialEnded(c('aktif', '2020-01-01T00:00:00Z'), now), false);
   assert.equal(trialEnded(c('deneme', null), now), false);
   assert.equal(trialDaysLeft(c('deneme', '2027-01-12T00:00:00Z'), now), 2);
+});
+
+test('gece yarısını geçen mesai ertesi günün ilk saatlerini açar', () => {
+  const days = { Cum: { active: true, start: '16:00', end: '02:00' }, Cmt: { active: true, start: '14:00', end: '23:00' }, Paz: { active: false, start: '10:00', end: '20:00' } };
+  const s = getClinicSchedule({ working_days: { sector_type: 'hali_saha', break_enabled: false, days } });
+  assert.equal(isDayWorkingHour('Cum', '23:00', s), true);
+  assert.equal(isDayWorkingHour('Cmt', '01:00', s), true, 'cuma gecesinin devamı');
+  assert.equal(isDayWorkingHour('Cmt', '02:00', s), false);
+  assert.equal(isDayWorkingHour('Cum', '01:00', s), false, 'perşembe kapalı');
+  assert.equal(isDayWorkingHour('Paz', '00:00', s), false, 'cumartesi 23:00 kapanır');
+  assert.equal(fitsWorkingHours('Cum', '23:30', 60, s), true, 'gece yarısını aşan maç');
+  assert.equal(fitsWorkingHours('Cmt', '01:00', 60, s), true);
+  assert.equal(fitsWorkingHours('Cmt', '01:30', 60, s), false);
+  assert.equal(fitsWorkingHours('Cmt', '22:30', 60, s), false);
+  const slots = getTimeSlots(s);
+  assert.deepEqual([slots[0], slots[1], slots[2], slots.at(-1)], ['00:00', '01:00', '14:00', '23:00']);
+  assert.deepEqual(workingSpan(days), { start: '14:00', end: '02:00' });
+  assert.deepEqual(workingSpan({ Pzt: { active: true, start: '09:00', end: '24:00' } }), { start: '09:00', end: '24:00' });
+  // Pazar gecesi pazartesiye taşar
+  const sunday = getClinicSchedule({ working_days: { sector_type: 'hali_saha', break_enabled: false, days: { Paz: { active: true, start: '16:00', end: '01:00' } } } });
+  assert.equal(isDayWorkingHour('Pzt', '00:00', sunday), true);
+});
+
+test('borç randevunun kendi fiyatıyla hesaplanır, zam eskiye işlemez', () => {
+  const row = (price, treatment) => ({ id: 'a', patient_id: 'p1', status: 'tamamlandi', price, treatment });
+  assert.equal(clientBalance([row(400, { price: 600 })], []).debt, 400);
+  assert.equal(clientBalance([row(0, { price: 600 })], []).debt, 0);
+  assert.equal(clientBalance([row(undefined, { price: 600 })], []).debt, 600, 'fiyatı yazılmamış eski kayıt');
+  assert.equal(clientBalance([row(400, null)], []).debt, 400, 'hizmet silinmiş');
+});
+
+test('kendi takvimi olan personel yalnızca kendine randevu yazar', () => {
+  const team = [{ id: 'a' }, { id: 'b' }];
+  assert.deepEqual(bookableStaff(team, { role: 'therapist', staff_id: 'b' }), [{ id: 'b' }]);
+  assert.equal(bookableStaff(team, { role: 'secretary', staff_id: 'b' }).length, 2);
+  assert.equal(bookableStaff(team, null).length, 2);
 });

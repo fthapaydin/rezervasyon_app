@@ -17,7 +17,7 @@ import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { API_URL } from '../lib/api';
 import { getClinicSchedule, isBreakSlot, isDayWorkingHour, getTimeSlots, slotRow } from '../lib/scheduleUtils';
-import { getTreatmentAssignedStaff } from '../lib/rbacUtils';
+import { bookableStaff, getTreatmentAssignedStaff } from '../lib/rbacUtils';
 import { errorText } from '../lib/dbErrors';
 import { getSessionLocation, cleanSessionNotes, encodeSessionNotes } from '../lib/sessionLocationUtils';
 import LocationSelector, { LocationBadge } from '../components/common/LocationSelector';
@@ -267,8 +267,10 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
   // Önceki satırda başlayıp bu saate taşan randevular
   const ongoingAt = (dateStr, hour) => {
     const start = slotRange({ session_date: dateStr, session_time: hour }).start;
+    const dayBefore = formatDate(addDays(new Date(`${dateStr}T00:00:00`), -1));
     return filteredSessions.filter((s) => {
-      if (s.status === 'iptal' || s.session_date !== dateStr) return false;
+      // Gece yarısını aşan randevu ertesi günün ilk satırlarını da doldurur
+      if (s.status === 'iptal' || (s.session_date !== dateStr && s.session_date !== dayBefore)) return false;
       const range = slotRange(s, treatments);
       return range.start < start && rangesOverlap(range, { start, end: start + rowInterval });
     });
@@ -291,7 +293,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     if (session._type === 'request') return null;
     const ps = sessions.filter(s => s.patient_id === session.patient_id).sort((a, b) => a.session_date.localeCompare(b.session_date));
     const idx = ps.findIndex(s => s.id === session.id);
-    return { current: idx + 1, total: session.patient?.total_sessions || ps.length };
+    return { current: session.sequence || idx + 1, total: session.patient?.total_sessions || ps.length };
   };
 
   const handleCellClick = (dateStr, hourStr) => {
@@ -1077,7 +1079,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
               <FormField label={`${sector.staffSingular} ${staff.length > 1 ? '*' : ''}`}>
                 <select required={staff.length > 1} value={formData.therapist_id} className="input-field border-blue-200 focus:border-blue-500" onChange={e => setFormData({...formData, therapist_id: e.target.value})}>
                   <option value="">{staff.length > 1 ? `${sector.staffSingular} seçin *` : `${sector.staffSingular} seçin`}</option>
-                  {staff.map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.title || sector.staffTitle})</option>)}
+                  {bookableStaff(staff, activeUser).map(s => <option key={s.id} value={s.id}>{s.full_name} ({s.title || sector.staffTitle})</option>)}
                 </select>
               </FormField>
               <FormField label="Durum">

@@ -427,6 +427,66 @@ ok(true, 'yetki migration iki kez hatasız çalışıyor');
   await as('authenticated', superJwt, () => q(`update clinics set status='aktif' where id=$1`, [B]));
   ok(!(await write()).err, 'abonelik başlayınca hesap kendiliğinden açılıyor');
 
+  // --- Migration 20261225_04 (randevu fiyatı ve kendi takvimi) ---
+  const mig4 = fs.readFileSync(MIG + '/20261225_04_fiyat_ve_kendi_takvimi.sql', 'utf8');
+  const one = async (sql, params) => (await q(sql, params))[0];
+  const cut = (await one(`insert into treatments (clinic_id,name,price,duration_minutes) values ($1,'Fiyat',100,30) returning id`, [B])).id;
+  const cut2 = (await one(`insert into treatments (clinic_id,name,price,duration_minutes) values ($1,'Fiyat 2',250,30) returning id`, [B])).id;
+  const mkClient = async (name) => (await one(`insert into patients (clinic_id,full_name,phone) values ($1,$2,'05440001199') returning id`, [B, name])).id;
+  const client = await mkClient('Sayaç Kişi'); const other = await mkClient('Başkasının');
+  const mkSession = async (patient, therapist, day, time, status = 'bekliyor', treatment = cut) => (await one(
+    `insert into sessions (clinic_id,patient_id,therapist_id,treatment_id,session_date,session_time,status) values ($1,$2,$3,$4,current_date+$5::int,$6,$7) returning id`,
+    [B, patient, therapist, treatment, day, time, status])).id;
+  const ayse = await mkStaff('ayse', 'therapist', ['sessions', 'requests', 'patients']);
+  const can = await mkStaff('can', 'therapist', ['sessions', 'requests', 'patients', 'reports']);
+  const oldOne = await mkSession(client, ayse.id, 80, '10:00', 'tamamlandi');
+  await db.exec(mig4); await db.exec(mig4);
+  const priceOf = async (id) => Number((await one(`select price p from sessions where id=$1`, [id])).p);
+  ok(await priceOf(oldOne) === 100, 'eski randevuya bugünkü fiyat yazılıyor');
+  await q(`update treatments set price=180 where id=$1`, [cut]);
+  await db.exec(mig4);
+  const cans = await mkSession(client, can.id, 81, '10:00', 'tamamlandi');
+  const mine = await mkSession(client, ayse.id, 82, '10:00');
+  ok(await priceOf(oldOne) === 100 && await priceOf(cans) === 180, 'zam eski randevunun borcunu değiştirmiyor, yenisine yansıyor');
+  const nobody = await mkSession(other, null, 83, '10:00');
+  await mkSession(other, can.id, 84, '10:00');
+
+  await as('authenticated', ayse.jwt, async () => {
+    const seen = (await tryQ(`select id, therapist_id t from sessions`)).rows;
+    ok(seen.some((s) => s.id === mine) && seen.some((s) => s.id === nobody) && seen.every((s) => !s.t || s.t === ayse.id), 'personel yalnızca kendi ve kişisi seçilmemiş randevuları görüyor');
+    ok(!await changed(`update sessions set notes='x' where id='${cans}' returning id`) && !await changed(`delete from sessions where id='${cans}' returning id`), 'başkasının randevusunu değiştiremiyor, silemiyor');
+    ok(!await changed(`update sessions set therapist_id='${can.id}' where id='${mine}' returning id`), 'kendi randevusunu başkasına yazamıyor');
+    const ins = (who) => `insert into sessions (patient_id,therapist_id,treatment_id,session_date,session_time) values ('${client}','${who}','${cut}',current_date+85,'10:00') returning id`;
+    ok(!await changed(ins(can.id)) && await changed(ins(ayse.id)), 'yalnızca kendine randevu ekleyebiliyor');
+    await tryQ(`update sessions set price=1 where id='${mine}'`);
+    const clash = await tryQ(`insert into sessions (patient_id,therapist_id,treatment_id,session_date,session_time) values ('${client}','${ayse.id}','${cut}',current_date+81,'10:00')`);
+    ok(/session_conflict/.test(clash.err || ''), 'göremediği randevuyla çakışma yine yakalanıyor');
+    ok(/patient_has_other_sessions/.test((await tryQ(`delete from patients where id='${other}'`)).err || ''), 'başkasının randevusu olan müşteriyi silemiyor');
+    const p = (await tryQ(`select own_calendar_progress() j`)).rows[0].j;
+    ok(p.completed[client] === 2 && p.order[mine] === 3 && !(cans in p.order), 'paket sayacı bütün randevulara göre doğru, başkasının kaydı açılmıyor');
+  });
+  ok(await priceOf(mine) === 180, 'tarayıcıdan gelen fiyat dikkate alınmıyor');
+  await as('authenticated', ayse.jwt, () => tryQ(`update sessions set treatment_id='${cut2}' where id='${mine}'`));
+  ok(await priceOf(mine) === 250, 'hizmet değişince fiyat da değişiyor');
+  await q(`delete from treatments where id=$1`, [cut2]);
+  ok(await priceOf(mine) === 250, 'hizmet silinince randevunun fiyatı kalıyor');
+  const reqs = [];
+  for (const who of [ayse.id, can.id, null]) reqs.push((await one(`insert into session_requests (clinic_id,patient_id,therapist_id,treatment_id,requested_date,requested_time) values ($1,$2,$3,$4,current_date+90,'10:00') returning id`, [B, client, who, cut])).id);
+  await as('authenticated', ayse.jwt, async () => {
+    const seen = (await tryQ(`select id from session_requests`)).rows.map((r) => r.id);
+    ok(seen.includes(reqs[0]) && !seen.includes(reqs[1]) && seen.includes(reqs[2]), 'talepte de yalnızca kendisine ve kişisi seçilmemişe erişiyor');
+    ok(await changed(`update session_requests set status='onaylandi', therapist_id='${ayse.id}' where id='${reqs[2]}' returning id`), 'kişisi seçilmemiş talebi üstlenebiliyor');
+  });
+  const all = (await one(`select count(*)::int n from sessions where clinic_id=$1`, [B])).n;
+  await as('authenticated', can.jwt, async () => {
+    ok(await count('sessions') === all, 'rapor yetkisi olan bütün randevuları okuyor');
+    ok(!await changed(`update sessions set notes='x' where id='${mine}' returning id`), 'ama başkasınınkini yine değiştiremiyor');
+  });
+  for (const [who, jwt] of [['sahip', owner], ['sekreter', sec.jwt]]) {
+    await as('authenticated', jwt, async () => ok(await count('sessions') === all && await changed(`update sessions set notes='x' where id='${mine}' returning id`), who + ' bütün takvimi yönetiyor'));
+  }
+  ok(!!(await as('anon', {}, () => tryQ(`select own_calendar_progress()`))).err, 'sayaç oturumsuz çağrılamıyor');
+
   // Süper admin silmesi
   await as('authenticated', superJwt, () => tryQ(`delete from clinics where id='${B}'`));
   ok((await q(`select count(*)::int n from patients where clinic_id=$1`, [B]))[0].n === 0, 'işletme silinince kayıtları da siliniyor');

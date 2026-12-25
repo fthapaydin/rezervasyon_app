@@ -12,6 +12,7 @@ export function errorText(err, fallback = 'İşlem tamamlanamadı. Lütfen tekra
   if (fromServer) return fromServer;
   const message = String(err?.message || '');
   if (/patient_has_payments/.test(message)) return 'Bu kişinin tahsilat kaydı var; yalnızca ödeme yetkisi olan biri silebilir.';
+  if (/patient_has_other_sessions/.test(message)) return 'Bu kişinin başka bir çalışanda randevusu var; yalnızca yönetici silebilir.';
   if (/trial_ended/.test(message)) return 'Deneme süreniz bitti; kayıtlarınız duruyor ama değişiklik yapılamıyor. Devam etmek için aboneliğinizi başlatın.';
   if (BY_CODE[err?.code]) return BY_CODE[err.code];
   if (/failed to fetch|network ?error|load failed/i.test(message)) return 'Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.';

@@ -10,7 +10,7 @@ import {
   Coffee, Calendar, Copy, Sparkles, Check, Eye, EyeOff, Lock, KeyRound, Plus, Trash2, Layers, Sliders
 } from 'lucide-react';
 import { useToast } from '../components/ui/Toast';
-import { ALL_DAYS, DAY_FULL_NAMES, END_TIME_OPTIONS, TIME_OPTIONS, getClinicSchedule } from '../lib/scheduleUtils';
+import { ALL_DAYS, DAY_FULL_NAMES, END_TIME_OPTIONS, OVERNIGHT_END_OPTIONS, TIME_OPTIONS, getClinicSchedule, workingSpan } from '../lib/scheduleUtils';
 import { getClinicLocations } from '../lib/sessionLocationUtils';
 import {
   SECTOR_LIST, SECTOR_PRESETS, getClinicSectorConfig, getClinicModules, getClinicSettings,
@@ -260,10 +260,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
 
     try {
       const activeDaysList = Object.keys(schedule.days).filter(d => schedule.days[d]?.active);
-      const activeStarts = Object.values(schedule.days).filter(d => d.active).map(d => d.start).sort();
-      const activeEnds = Object.values(schedule.days).filter(d => d.active).map(d => d.end).sort();
-      const calculatedMinStart = activeStarts[0] || '08:00';
-      const calculatedMaxEnd = activeEnds[activeEnds.length - 1] || '20:00';
+      const span = workingSpan(schedule.days);
 
       const fullSchedule = {
         ...getClinicSettings(clinic),
@@ -283,8 +280,8 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
 
       const payload = {
         ...formData,
-        work_start_time: calculatedMinStart,
-        work_end_time: calculatedMaxEnd,
+        work_start_time: span.start,
+        work_end_time: span.end,
         working_days: fullSchedule
       };
 
@@ -876,10 +873,13 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
                       <select
                         value={dayConf.end}
                         onChange={(e) => updateDaySchedule(dayKey, 'end', e.target.value)}
-                        className="input-field bg-white h-8 text-[12px] w-24 py-1"
+                        className="input-field bg-white h-8 text-[12px] w-36 py-1"
                       >
                         {END_TIME_OPTIONS.filter(t => t > dayConf.start).map(t => (
                           <option key={t} value={t}>{t}</option>
+                        ))}
+                        {OVERNIGHT_END_OPTIONS.map(t => (
+                          <option key={t} value={t}>{t} (ertesi gün)</option>
                         ))}
                       </select>
                     </div>

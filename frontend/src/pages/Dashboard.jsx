@@ -1,5 +1,5 @@
 import { trialDaysLeft, trialEnded } from '../lib/trial';
-import { canSeeMoney } from '../lib/rbacUtils';
+import { canSeeMoney, ownCalendarId } from '../lib/rbacUtils';
 import { useState, useEffect } from 'react';
 import { bookingUrlFor } from '../lib/bookingUrl';
 import {
@@ -68,7 +68,7 @@ export default function Dashboard({ clinic, activeUser, patients, sessions, paym
   const pendingRequests = requests.filter(r => r.status === 'bekliyor');
   const totalDebt = listDebtors(patients, sessions, payments).reduce((sum, d) => sum + d.debt, 0);
 
-  const showOnboardingCard = !clinic?.is_demo_sandbox && !dismissOnboarding && (patients.length === 0 || sessions.length === 0);
+  const showOnboardingCard = !clinic?.is_demo_sandbox && !ownCalendarId(activeUser) && !dismissOnboarding && (patients.length === 0 || sessions.length === 0);
   const completedSteps = 1 + (patients.length > 0 ? 1 : 0) + (sessions.length > 0 ? 1 : 0);
 
   const paymentsOn = canSeeMoney(clinic, activeUser);

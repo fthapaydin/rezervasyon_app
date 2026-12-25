@@ -784,7 +784,7 @@ app.post('/api/whatsapp/send-template', requireAuth, requireLiveSession, async (
       const fullPhone = cleanedPhone.startsWith('90') ? cleanedPhone : `90${cleanedPhone.replace(/^0/, '')}`;
 
       await axios.post(
-        `https://graph.facebook.com/v18.0/${clinicConfig.whatsapp_phone_id}/messages`,
+        `https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || 'v26.0'}/${clinicConfig.whatsapp_phone_id}/messages`,
         {
           messaging_product: "whatsapp",
           to: fullPhone,

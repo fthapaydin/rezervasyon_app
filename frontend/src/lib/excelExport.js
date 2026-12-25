@@ -1,3 +1,5 @@
+import { sessionPrice } from './balance.js';
+
 // Excel'in Türkçe sürümünde doğrudan açılan CSV (noktalı virgül + UTF-8 BOM)
 
 const STATUS_LABELS = {
@@ -44,7 +46,7 @@ export function exportSessionsToExcel(sessions, sector) {
       s.patient?.phone,
       s.treatment?.name,
       s.therapist?.full_name,
-      Number(s.treatment?.price || 0),
+      sessionPrice(s),
       STATUS_LABELS[s.status] || STATUS_LABELS.bekliyor
     ]));
   return true;

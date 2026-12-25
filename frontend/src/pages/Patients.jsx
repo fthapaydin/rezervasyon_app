@@ -17,7 +17,7 @@ import {
   getClinicSectorConfig, calculateBMI, buildDirectWhatsAppUrl, isModuleEnabled 
 } from '../lib/sectorUtils';
 import { cleanClientNotes, createTenantPatient } from '../lib/tenantIsolation';
-import { canSeeMoney } from '../lib/rbacUtils';
+import { bookableStaff, canSeeMoney, ownCalendarId } from '../lib/rbacUtils';
 import { errorText, mustAffect } from '../lib/dbErrors';
 
 export default function Patients({ clinic, activeUser, patients, sessions, payments = [], staff = [], treatments = [], selectedPatientId, setSelectedPatientId, refresh }) {
@@ -99,7 +99,7 @@ function PatientList({ clinic, patients, sessions, onSelect, refresh }) {
 
   const getSessionInfo = (patientId) => {
     const patientSessions = sessions.filter(s => s.patient_id === patientId);
-    const completed = patientSessions.filter(s => s.status === 'tamamlandi').length;
+    const completed = patients.find(p => p.id === patientId)?.completed_count ?? patientSessions.filter(s => s.status === 'tamamlandi').length;
     const total = patientSessions.length;
     return { completed, total };
   };
@@ -378,6 +378,10 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
   const [packageNote, setPackageNote] = useState('');
   const [renewing, setRenewing] = useState(false);
 
+  // Kendi takvimini gören personel bütün randevuları okuyamaz; paket sayacı sunucudan gelen toplamı kullanır
+  const completedOf = (p) => allPatients.find((x) => x.id === p.id)?.completed_count
+    ?? (p.sessions || []).filter((s) => s.status === 'tamamlandi').length;
+
   const [staffList, setStaffList] = useState(staff);
   const [treatmentList, setTreatmentList] = useState(treatments);
 
@@ -422,7 +426,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
     setCopyModalSession(session);
     setCopyDate(targetDate);
     setCopyTime(targetTime);
-    setCopyTherapistId(session.therapist_id || session.therapist?.id || (staffList[0]?.id || ''));
+    setCopyTherapistId(ownCalendarId(activeUser) || session.therapist_id || session.therapist?.id || (staffList[0]?.id || ''));
     setCopyTreatmentId(session.treatment_id || session.treatment?.id || (treatmentList[0]?.id || ''));
     setCopyLocation(getSessionLocation(session));
     setCopyNotes(cleanSessionNotes(session.notes || ''));
@@ -513,7 +517,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
     try {
       const currentTotal = parseInt(patient.total_sessions, 10) || 10;
       const newTotal = currentTotal + count;
-      const currentCompleted = (patient.sessions || []).filter(s => s.status === 'tamamlandi').length;
+      const currentCompleted = completedOf(patient);
       const newRemaining = Math.max(0, newTotal - currentCompleted);
 
       const dateStr = new Date().toLocaleDateString('tr-TR');
@@ -701,7 +705,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
   const sessions = patient.sessions || [];
   const payments = patient.payments || [];
-  const completedCount = sessions.filter(s => s.status === 'tamamlandi').length;
+  const completedCount = completedOf(patient);
   const totalPlanned = patient.total_sessions || 10;
   const remaining = Math.max(0, totalPlanned - completedCount);
   const pct = Math.min(100, Math.round((completedCount / totalPlanned) * 100));
@@ -1476,7 +1480,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                     className="input-field text-[12px] bg-white"
                   >
                     <option value="">{sector.staffSingular} seçin</option>
-                    {staffList.map(st => (
+                    {bookableStaff(staffList, activeUser).map(st => (
                       <option key={st.id} value={st.id}>{st.full_name} ({st.title || sector.staffTitle})</option>
                     ))}
                   </select>

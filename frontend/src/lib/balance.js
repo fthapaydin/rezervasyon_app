@@ -3,8 +3,11 @@
 /** İptal edilen randevu ücretlendirilmez. */
 export const isBillable = (session) => session.status !== 'iptal';
 
+/** Randevunun alındığı günkü fiyatı; fiyatı yazılmamış kayıtta hizmetin bugünkü fiyatı */
+export const sessionPrice = (session) => Number(session.price ?? session.treatment?.price ?? 0);
+
 /** Randevudan doğan tutar (iptalse 0) */
-export const sessionCharge = (session) => (isBillable(session) ? Number(session.treatment?.price || 0) : 0);
+export const sessionCharge = (session) => (isBillable(session) ? sessionPrice(session) : 0);
 
 export const sumPayments = (payments = []) => payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
 

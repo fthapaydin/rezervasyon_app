@@ -34,6 +34,7 @@ import OfflineBanner from './components/common/OfflineBanner';
 import { API_URL } from './lib/api';
 import { clearSession, hasValidToken, refreshSession, setSessionExpiredHandler } from './lib/session';
 import { getTabMeta } from './lib/navigation';
+import { ownCalendarId } from './lib/rbacUtils';
 import { getClinicSettings, isTabEnabled } from './lib/sectorUtils';
 
 // index.html'deki başlık: giriş yapılmamışken geçerli
@@ -274,19 +275,25 @@ function PanelApp() {
       setClinic((prev) => (prev && (prev.status !== clinicRow.status || prev.plan !== clinicRow.plan || prev.trial_ends_at !== clinicRow.trial_ends_at)
         ? { ...prev, ...clinicRow } : prev));
 
-      const [pRows, tRows, staffRows, sRows, payRows, reqRows] = await Promise.all([
+      const [pRows, tRows, staffRows, sRows, payRows, reqRows, progress] = await Promise.all([
         fetchAll(() => supabase.from('patients').select('*').order('created_at', { ascending: false })),
         fetchAll(() => supabase.from('treatments').select('*').order('created_at', { ascending: true })),
         fetchAll(() => supabase.from('staff').select('*').order('created_at', { ascending: true })),
         fetchAll(() => supabase.from('sessions').select('*, patient:patients(id, full_name, phone, total_sessions), treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color)').order('session_date', { ascending: true })),
         fetchAll(() => supabase.from('payments').select('*, patient:patients(id, full_name, phone, email), session:sessions(id, session_date, session_time, treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color))').order('payment_date', { ascending: false })),
         fetchAll(() => supabase.from('session_requests').select('*, patient:patients(id, full_name, phone), treatment:treatments(name, price), therapist:staff(id, full_name, role, title, color)').order('created_at', { ascending: false })),
+        // Kendi takvimini gören personel için paket sayıları; işlev henüz kurulmadıysa eldeki listeden sayılır
+        ownCalendarId(activeUser) ? supabase.rpc('own_calendar_progress').then(({ data }) => data || null) : null,
       ]);
 
-      setPatients(pRows.map((p) => ({ ...p, notes: cleanClientNotes(p.notes) })));
+      setPatients(pRows.map((p) => ({
+        ...p,
+        notes: cleanClientNotes(p.notes),
+        ...(progress && { completed_count: progress.completed[p.id] || 0 })
+      })));
       setTreatments(tRows);
       setStaff(staffRows);
-      setSessions(sRows);
+      setSessions(progress ? sRows.map((s) => ({ ...s, sequence: progress.order[s.id] })) : sRows);
       setPayments(payRows);
       requestsLoadedRef.current = true;
       setRequests(reqRows);
@@ -521,7 +528,7 @@ function PanelApp() {
                 {activeTab === 'sessions'   && <Sessions clinic={clinic} staff={staff} sessions={sessions} requests={requests} patients={patients} treatments={treatments} refresh={() => fetchData(false)} onPatientClick={openPatientDetail} activeUser={activeUser} />}
                 {activeTab === 'payments'   && <Payments clinic={clinic} payments={payments} sessions={sessions} patients={patients} staff={staff} refresh={fetchData} />}
                 {activeTab === 'reports'    && <Reports clinic={clinic} patients={patients} sessions={sessions} payments={payments} treatments={treatments} staff={staff} activeUser={activeUser} />}
-                {activeTab === 'requests'   && <Requests clinic={clinic} staff={staff} treatments={treatments} requests={requests} refresh={fetchData} />}
+                {activeTab === 'requests'   && <Requests clinic={clinic} staff={staff} treatments={treatments} requests={requests} refresh={fetchData} activeUser={activeUser} />}
                 {activeTab === 'settings'   && <Settings clinic={clinic} onClinicUpdated={handleClinicUpdated} onOpenAnnouncements={() => setShowAnnouncementsModal(true)} />}
               </>
             )}

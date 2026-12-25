@@ -12,6 +12,7 @@ import {
 } from '../lib/sessionLocationUtils';
 import LocationSelector, { LocationBadge } from '../components/common/LocationSelector';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
+import { bookableStaff, ownCalendarId } from '../lib/rbacUtils';
 import { approveSessionRequest, conflictMessage, isConflictError, DB_CONFLICT_MESSAGE } from '../lib/sessionWrites';
 
 const STATUS_MAP = {
@@ -30,9 +31,10 @@ function formatCreated(d) {
   return new Date(d).toLocaleDateString('tr-TR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
 }
 
-export default function Requests({ clinic, staff = [], treatments = [], requests = [], refresh }) {
+export default function Requests({ clinic, staff: allStaff = [], treatments = [], requests = [], refresh, activeUser }) {
   const { toast } = useToast();
   const sector = getClinicSectorConfig(clinic);
+  const staff = bookableStaff(allStaff, activeUser);
   const [filter, setFilter] = useState('bekliyor');
   const [rejectModal, setRejectModal] = useState(null);
   const [approveModal, setApproveModal] = useState(null);
@@ -46,7 +48,7 @@ export default function Requests({ clinic, staff = [], treatments = [], requests
 
   const openApproveModal = (req) => {
     setApproveModal(req);
-    setSelectedTherapistId(req.therapist_id || staff[0]?.id || '');
+    setSelectedTherapistId(ownCalendarId(activeUser) || req.therapist_id || staff[0]?.id || '');
     setSelectedLocation(getSessionLocation(req.notes));
   };
 

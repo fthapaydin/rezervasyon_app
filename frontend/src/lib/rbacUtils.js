@@ -1,4 +1,4 @@
-import { isModuleEnabled } from './sectorUtils';
+import { isModuleEnabled } from './sectorUtils.js';
 
 export const DEFAULT_ADMIN_TABS = [
   'dashboard', 'requests', 'sessions', 'patients', 'treatments', 'staff', 'payments', 'reports', 'settings'
@@ -32,6 +32,15 @@ export function canSeeMoney(clinic, activeUser) {
   if (!isModuleEnabled(clinic, 'payments')) return false;
   if (!activeUser || activeUser.role === 'admin' || !Array.isArray(activeUser.allowed_tabs)) return true;
   return activeUser.allowed_tabs.some((t) => t === 'payments' || t === 'reports');
+}
+
+/** "Kendi takvimi" rolündeki personelin kimliği; başkasına randevu yazamaz (veritabanı da reddeder). Diğerlerinde null. */
+export const ownCalendarId = (activeUser) => (activeUser?.role === 'therapist' && activeUser.staff_id) || null;
+
+/** Bu kullanıcının randevu yazabileceği kişiler */
+export function bookableStaff(staff, activeUser) {
+  const own = ownCalendarId(activeUser);
+  return own ? staff.filter((s) => s.id === own) : staff;
 }
 
 /** Hizmeti veren kişiler. Boş liste: herkes verebilir. */
