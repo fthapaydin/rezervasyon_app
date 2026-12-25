@@ -63,7 +63,7 @@ Testler: `rls` = `node supabase/tests/rls.test.mjs`, `auth` = `cd backend && npm
 | ODE-3 | Birden çok seansı kapatan tahsilat ya tümüyle yazılır ya hiç yazılmaz. | Düzeltildi (hata olursa iki kez yazılabiliyordu) | Kod |
 | ODE-4 | İptal edilen randevu borç sayılmaz; bir müşterinin fazla ödemesi başkasının borcunu kapatmaz. | Uyuyor | ayar |
 | ODE-5 | Borç, randevunun alındığı günkü fiyatla hesaplanır. | Düzeltildi (`20261225_04`). Eski randevulara migration günündeki fiyat yazılır | rls, settings, tarayıcı |
-| ODE-6 | "Gelmedi" işaretlenen ve henüz gelmemiş randevular borç sayılır mı? | Karar: şu an ikisi de sayılıyor | |
+| ODE-6 | "Gelmedi" ve günü gelmemiş randevular da borca yazılır; yalnızca iptal edilen yazılmaz. | Uyuyor (karar: 26.12.2026) | settings |
 
 ## 6. Herkese açık randevu sitesi (SIT)
 

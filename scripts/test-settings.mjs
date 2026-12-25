@@ -160,6 +160,7 @@ test('iptal edilen randevu borç yazmaz, fazla ödeme başkasının borcunu kapa
   assert.deepEqual(clientBalance(sessions.slice(0, 2), []), { totalCost: 600, paid: 0, debt: 600 });
   assert.deepEqual(listDebtors([{ id: 'p1' }, { id: 'p2' }], sessions, payments).map((d) => [d.id, d.debt, d.sessionCount]), [['p2', 500, 1]]);
   assert.equal(sessionDue(sessions[1], []), 0);
+  assert.equal(clientBalance([s('d', 'p1', 300, 'gelmedi'), s('e', 'p1', 200)], []).debt, 500, 'gelmedi ve günü gelmemiş randevu borca yazılır');
 });
 
 test('Excel çıktısı formül çalıştırmaz, sayıları bozmaz', () => {

@@ -457,7 +457,6 @@ Kurallar ve her birinin durumu: `dokuman/SPEC.md`. Yeni işte önce kural yazıl
 6. [ ] Personel yetkileri gözden geçirilecek: ödeme yetkisi olmayan artık tutar görmez, ekip ve ayarları yalnızca yönetici rolü açar.
 
 **Karar bekleyenler**
-- "Gelmedi" ve henüz gelmemiş randevular borca yazılsın mı?
 - Paneldeki eski `pages/SuperAdmin.jsx`, `DiagnosticsModal` ve süper admin deposundaki tek seferlik betikler (`update*.cjs`, `update1.js`, `update2.js`, `replace.py`, `fix_clinics.cjs`) silinsin mi?
 
 ### Fiyatlandırma önerisi
