@@ -2,6 +2,7 @@ import * as jsPDFModule from 'jspdf';
 import * as autoTableModule from 'jspdf-autotable';
 import { getSessionLocation, getSessionLocationMeta } from './sessionLocationUtils.js';
 import { getClinicSectorConfig } from './sectorUtils.js';
+import { clientBalance, sessionCharge } from './balance';
 
 // PDF yazı tipi Türkçe harfleri desteklemediği için metinler toPdfText'ten geçer
 const upper = (text) => toPdfText(String(text).toLocaleUpperCase('tr-TR'));
@@ -595,9 +596,7 @@ export function generatePatientSummary(patient, patientSessions, patientPayments
   // Özet İstatistik Kutuları (3 Kutu)
   const completed = (patientSessions || []).filter(s => s.status === 'tamamlandi').length;
   const totalPlanned = patient.total_sessions || (patientSessions || []).length || 10;
-  const totalCost = (patientSessions || []).reduce((sum, s) => sum + Number(s.treatment?.price || 0), 0);
-  const totalPaid = (patientPayments || []).reduce((sum, p) => sum + Number(p.amount || 0), 0);
-  const balance = totalCost - totalPaid;
+  const { paid: totalPaid, debt: balance } = clientBalance(patientSessions || [], patientPayments || []);
 
   // 1. Seans Durumu
   doc.setFillColor(248, 250, 252);
@@ -666,8 +665,8 @@ export function generatePatientSummary(patient, patientSessions, patientPayments
       i + 1,
       s.session_date ? new Date(s.session_date).toLocaleDateString('tr-TR') : '-',
       toPdfText(s.treatment?.name || '-'),
-      `${Number(s.treatment?.price || 0).toLocaleString('tr-TR')} TL`,
-      s.status === 'tamamlandi' ? 'Tamamlandi' : s.status === 'ertelendi' ? 'Ertelendi' : s.status === 'iptal' ? 'Iptal' : 'Bekliyor'
+      `${sessionCharge(s).toLocaleString('tr-TR')} TL`,
+      s.status === 'tamamlandi' ? 'Tamamlandi' : s.status === 'ertelendi' ? 'Ertelendi' : s.status === 'iptal' ? 'Iptal' : s.status === 'gelmedi' ? 'Gelmedi' : 'Bekliyor'
     ]),
     styles: { font: 'helvetica', fontSize: 8, cellPadding: 3 },
     headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' },

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { generateSessionReport, generatePatientSummary } from '../lib/pdfGenerator';
 import { sendWhatsAppReminder } from '../lib/reminder';
+import { clientBalance } from '../lib/balance';
 import { conflictMessage, findFreshConflict, isConflictError, DB_CONFLICT_MESSAGE } from '../lib/sessionWrites';
 import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
@@ -616,7 +617,8 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       const cleanExistingNotes = (patient.notes || '').replace(/\[CLINICAL_DATA\].*?\[\/CLINICAL_DATA\]/s, '').trim();
       const finalNotes = `${cleanExistingNotes}\n\n[CLINICAL_DATA]${clinicalPayload}[/CLINICAL_DATA]`.trim();
 
-      await supabase.from('patients').update({ notes: finalNotes }).eq('id', patient.id);
+      const { error } = await supabase.from('patients').update({ notes: finalNotes }).eq('id', patient.id);
+      if (error) throw error;
       toast.success('Kaydedildi.', 'Kaydedildi');
       await fetchPatientDetail();
     } catch (err) {
@@ -686,9 +688,10 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
     }
     setDeleting(true);
     try {
-      await supabase.from('payments').delete().eq('patient_id', id);
-      await supabase.from('session_requests').delete().eq('patient_id', id);
-      await supabase.from('sessions').delete().eq('patient_id', id);
+      for (const table of ['payments', 'session_requests', 'sessions']) {
+        const { error } = await supabase.from(table).delete().eq('patient_id', id);
+        if (error) throw error;
+      }
       const { error: delErr } = await supabase.from('patients').delete().eq('id', id);
       if (delErr) {
         await axios.delete(`${API_URL}/patients/${id}`);
@@ -713,9 +716,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
   const remaining = Math.max(0, totalPlanned - completedCount);
   const pct = Math.min(100, Math.round((completedCount / totalPlanned) * 100));
   
-  const totalPaid = payments.reduce((s, p) => s + Number(p.amount), 0);
-  const totalSessionCost = sessions.reduce((s, ses) => s + Number(ses.treatment?.price || 0), 0);
-  const balanceDebt = Math.max(0, totalSessionCost - totalPaid);
+  const { paid: totalPaid, debt: balanceDebt } = clientBalance(sessions, payments);
 
   const bmiResult = (clinicalState.weight && clinicalState.height) 
     ? calculateBMI(clinicalState.weight, clinicalState.height) 

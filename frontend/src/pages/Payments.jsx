@@ -8,6 +8,7 @@ import { useToast } from '../components/ui/Toast';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
 
 import { API_URL } from '../lib/api';
+import { isBillable, listDebtors, sessionDue, sumPayments } from '../lib/balance';
 
 export default function Payments({ clinic, payments, sessions, patients, staff = [], refresh }) {
   const sector = getClinicSectorConfig(clinic);
@@ -44,28 +45,16 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
     });
   };
 
-  const totalRevenue = payments.reduce((sum, p) => sum + Number(p.amount), 0);
+  const totalRevenue = sumPayments(payments);
 
   // Calculate debtors
-  const debtors = useMemo(() => {
-    return patients.map(p => {
-      const pSessions = sessions.filter(s => s.patient_id === p.id);
-      const pPayments = payments.filter(pay => pay.patient_id === p.id);
-      const totalCost = pSessions.reduce((acc, s) => acc + Number(s.treatment?.price || 0), 0);
-      const paid = pPayments.reduce((acc, pay) => acc + Number(pay.amount || 0), 0);
-      const debt = totalCost - paid;
-      return { ...p, totalCost, paid, debt, sessionCount: pSessions.length };
-    }).filter(p => p.debt > 0);
-  }, [patients, sessions, payments]);
+  const debtors = useMemo(() => listDebtors(patients, sessions, payments), [patients, sessions, payments]);
 
   const totalDebt = debtors.reduce((acc, d) => acc + d.debt, 0);
 
   const selectedDebtor = debtors.find(d => d.id === formData.patient_id);
-  const patientSessions = sessions.filter(s => s.patient_id === formData.patient_id);
-  const unpaidPatientSessions = patientSessions.filter(s => {
-    const sPaid = payments.filter(p => p.session_id === s.id).reduce((sum, p) => sum + Number(p.amount || 0), 0);
-    return Number(s.treatment?.price || 0) - sPaid > 0;
-  });
+  const patientSessions = sessions.filter(s => s.patient_id === formData.patient_id && isBillable(s));
+  const unpaidPatientSessions = patientSessions.filter(s => sessionDue(s, payments) > 0);
 
   const resolvePaymentDetails = (p) => {
     const pPatient = p.patient?.phone 
@@ -144,9 +133,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
 
         for (const s of sortedSessions) {
           if (remainingToAllocate <= 0) break;
-          const sPaid = payments.filter(p => p.session_id === s.id).reduce((sum, p) => sum + Number(p.amount || 0), 0);
-          const sCost = Number(s.treatment?.price || 0);
-          const sUnpaid = Math.max(0, sCost - sPaid);
+          const sUnpaid = sessionDue(s, payments);
 
           if (sUnpaid > 0) {
             const payThis = Math.min(sUnpaid, remainingToAllocate);
@@ -340,10 +327,7 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                   } else {
                     const selectedSession = sessions.find(s => s.id === sid);
                     if (selectedSession) {
-                      const sPayments = payments.filter(p => p.session_id === sid);
-                      const sPaid = sPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-                      const sCost = Number(selectedSession.treatment?.price || 0);
-                      const sRemaining = Math.max(0, sCost - sPaid);
+                      const sRemaining = sessionDue(selectedSession, payments);
                       setFormData(prev => ({ 
                         ...prev, 
                         session_id: sid, 
@@ -362,12 +346,9 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                   </option>
                 )}
                 {sessions
-                  .filter(s => s.patient_id === formData.patient_id)
+                  .filter(s => s.patient_id === formData.patient_id && isBillable(s))
                   .map(s => {
-                    const sPayments = payments.filter(p => p.session_id === s.id);
-                    const sPaid = sPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-                    const sCost = Number(s.treatment?.price || 0);
-                    const sRemaining = sCost - sPaid;
+                    const sRemaining = sessionDue(s, payments);
                     const isFullyPaid = sRemaining <= 0;
 
                     return (
@@ -551,14 +532,8 @@ export default function Payments({ clinic, payments, sessions, patients, staff =
                         <button
                           type="button"
                           onClick={() => {
-                            const debtorSessions = sessions.filter(s => s.patient_id === d.id);
-                            const firstUnpaid = debtorSessions.find(s => {
-                              const sPaid = payments.filter(p => p.session_id === s.id).reduce((sum, p) => sum + Number(p.amount || 0), 0);
-                              return Number(s.treatment?.price || 0) - sPaid > 0;
-                            });
-                            const rem = firstUnpaid 
-                              ? Math.max(0, Number(firstUnpaid.treatment?.price || 0) - payments.filter(p => p.session_id === firstUnpaid.id).reduce((sum, p) => sum + Number(p.amount || 0), 0))
-                              : d.debt;
+                            const firstUnpaid = sessions.find(s => s.patient_id === d.id && sessionDue(s, payments) > 0);
+                            const rem = firstUnpaid ? sessionDue(firstUnpaid, payments) : d.debt;
 
                             setFormData({
                               patient_id: d.id,

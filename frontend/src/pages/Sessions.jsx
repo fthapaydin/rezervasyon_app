@@ -16,7 +16,7 @@ import { exportSessionsToExcel } from '../lib/excelExport';
 import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { API_URL } from '../lib/api';
-import { getClinicSchedule, isBreakSlot, isDayWorkingHour, getDynamicHours } from '../lib/scheduleUtils';
+import { getClinicSchedule, isBreakSlot, isDayWorkingHour, getTimeSlots, slotRow } from '../lib/scheduleUtils';
 import { getTreatmentAssignedStaff } from '../lib/rbacUtils';
 import { getSessionLocation, cleanSessionNotes, encodeSessionNotes } from '../lib/sessionLocationUtils';
 import LocationSelector, { LocationBadge } from '../components/common/LocationSelector';
@@ -28,7 +28,6 @@ import {
 
 const DAY_NAMES = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 const SHORT_DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-const HOURS = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00'];
 
 function getMonday(d) {
   const date = new Date(d);
@@ -42,9 +41,6 @@ function formatDate(d) {
   return local.toISOString().split('T')[0];
 }
 function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
-
-// Takvim satırları tam saattir: 14:30 randevusu 14:00 satırında durur
-const rowHour = (time) => `${(time || '').substring(0, 2)}:00`;
 
 /* ─── Draggable Session Card ─── */
 function DraggableCard({ session, children }) {
@@ -150,7 +146,9 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
   const clinicSchedule = useMemo(() => getClinicSchedule(clinic), [clinic]);
 
-  const dynamicHours = useMemo(() => getDynamicHours(clinicSchedule), [clinicSchedule]);
+  // Satır aralığı işletmenin ayarından gelir; 15 dakikalık aralıkta tablo uzamasın diye satırlar yarım saatte kalır
+  const rowInterval = Math.max(30, clinicSchedule.slot_interval);
+  const rowHour = useCallback((time) => slotRow(time, rowInterval), [rowInterval]);
 
   // Belirli bir tedaviye atanmış veya tüm terapistleri getir
   const getEligibleTherapistsForTreatment = useCallback((treatmentId) => {
@@ -256,7 +254,14 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     const timeOf = (x) => x.session_time || x.requested_time || '';
     Object.values(map).forEach((day) => Object.values(day).forEach((list) => list.sort((a, b) => timeOf(a).localeCompare(timeOf(b)))));
     return map;
-  }, [filteredSessions, filteredRequests]);
+  }, [filteredSessions, filteredRequests, rowHour]);
+
+  // Mesai satırları; haftada mesai dışında kayıt varsa onun satırı da eklenir ki gözden kaçmasın
+  const calendarRows = useMemo(() => {
+    const rows = new Set(getTimeSlots(clinicSchedule, rowInterval));
+    weekDays.forEach((day) => Object.keys(sessionMap[formatDate(day)] || {}).forEach((row) => rows.add(row)));
+    return [...rows].sort();
+  }, [clinicSchedule, rowInterval, sessionMap, weekDays]);
 
   // Önceki satırda başlayıp bu saate taşan randevular
   const ongoingAt = (dateStr, hour) => {
@@ -264,7 +269,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     return filteredSessions.filter((s) => {
       if (s.status === 'iptal' || s.session_date !== dateStr) return false;
       const range = slotRange(s, treatments);
-      return range.start < start && rangesOverlap(range, { start, end: start + 60 });
+      return range.start < start && rangesOverlap(range, { start, end: start + rowInterval });
     });
   };
 
@@ -433,8 +438,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     if (!sessionToDeleteId) return;
     setDeleting(true);
     try {
-      await supabase.from('sessions').delete().eq('id', sessionToDeleteId);
-      axios.delete(`${API_URL}/sessions/${sessionToDeleteId}`).catch(() => {});
+      const { error } = await supabase.from('sessions').delete().eq('id', sessionToDeleteId);
+      if (error) throw error;
       toast.success('Kayıt takvimden silindi.', 'Silindi');
       setShowDeleteModal(false);
       setSessionToDeleteId(null);
@@ -825,7 +830,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     } catch (err) {
       showSaveError(err, 'Taşınamadı.');
     }
-  }, [refresh, sessions, treatments, staff, clinicSchedule]);
+  }, [refresh, sessions, treatments, staff, clinicSchedule, rowHour]);
 
   const weekLabel = `${weekDays[0].toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} - ${weekDays[6].toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
@@ -882,7 +887,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
-          <button onClick={() => exportSessionsToExcel(sessions)} className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition-colors cursor-pointer shadow-2xs">
+          <button onClick={() => { if (!exportSessionsToExcel(sessions, sector)) toast.info('Aktarılacak kayıt yok.'); }} className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition-colors cursor-pointer shadow-2xs">
             <FileSpreadsheet size={13} className="text-slate-500" />
             <span>Excel'e aktar</span>
           </button>
@@ -1131,7 +1136,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                   </tr>
                 </thead>
                 <tbody className="divide-y-2 divide-gray-200">
-                  {dynamicHours.map((hour) => (
+                  {calendarRows.map((hour) => (
                     <tr key={hour}>
                       <td className="px-2 py-1.5 text-[12px] font-bold text-gray-400 border-r-2 border-gray-200 bg-gray-50/40 text-center align-top pt-3">{hour}</td>
                       {weekDays.map((day, di) => {

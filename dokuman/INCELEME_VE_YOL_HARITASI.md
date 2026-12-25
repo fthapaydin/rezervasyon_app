@@ -64,49 +64,69 @@ Kapsam: `rezervasyon_app` (yönetim paneli + backend), `fizyo-booking` (müşter
 - **Hasta kayıtlarında `clinic_id` yok** (`server.js:499`), rezervasyon talepleri de `clinic_id`’siz yazılıyor (`BookingModal.jsx:170`, `PatientPortal.jsx:85`).
 - **supabase-js hataları yutuluyor:** `.catch(() => {})` hatayı yakalamıyor (`server.js:281, 1558, 1569`). `:1567` şemada olmayan `description` kolonuna yazıyor.
 - **Klinik oluşturma 3 kez kopyalanmış** (`server.js:156, 1200, 1488`) ve davranışları farklı (demo dönüşümü hizmet seed etmiyor).
-- **Hooks kuralı ihlali:** `App.jsx:87-122` erken `return` sonrası `useEffect` çağırıyor.
+- **Hooks kuralı ihlali:** `App.jsx:87-122` erken `return` sonrası `useEffect` çağırıyor. *(25.12.2026'da düzeltildi)*
 - **Deneme süresi hiç uygulanmıyor:** bitiş tarihi kaydediliyor ama kontrol edilmiyor. MRR değeri sabit kodlanmış (`server.js:1008`).
 - **`npm test` canlı veritabanına bağlanıp gerçek kayıtları değiştiriyor** (`scripts/test-runner.js:189-199`).
 
 ---
 
-## 3. Rakip analizi
+## 3. Rakip analizi (25.12.2026'da yenilendi)
 
-### Kim ne sunuyor (özet)
-| Özellik | Klinik yazılımları (DoctorSet, ClinicNet, Nenomed, PulseHealth…) | Fresha / Booksy | SimplyBook / Setmore | Playtomic | TR: Salonrandevu / RandevumCepte | **Bizde** |
-|---|---|---|---|---|---|---|
-| Online rezervasyon sayfası | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ (güvensiz) |
-| WhatsApp hatırlatma (otomatik) | ✔ çoğunda | kısmi | kısmi | ? | ✘ (SMS) | ✘ (manuel wa.me linki) |
-| SMS hatırlatma | ✔ | ✔ | ✔ | ? | ✔ | ✘ |
-| Online ödeme / kapora | nadiren | ✔ | ✔ | ✔ | ✘ | ✘ |
-| Paket / üyelik | kısmi | ✔ | ✔ | ✔ | ✔ | ✔ (seans paketi) |
-| Bekleme listesi | bazılarında | ✔ | ✔ | – | ✘ | ✘ |
-| Klinik notları / EHR | ✔ | – | – | – | – | kısmi (dinamik metrik formu) |
-| Fatura / e-Fatura | ✔ (BR: NFS-e) | ✔ | – | – | ✘ | makbuz PDF |
-| Personel prim | bazılarında | ✔ | – | – | ✔ | performans raporu |
-| Stok / ürün satışı | bazılarında | ✔ | ✔ | ✔ | ✔ | ✘ |
-| Çoklu şube | bazılarında | ✔ | ✔ | ✔ | ? | ✘ |
-| Kort/saha + bölüşülmüş ödeme | – | – | – | ✔ | – | ✘ |
-| Google Takvim senkronu | bazılarında | ✔ | ✔ | – | – | ✘ |
-| Mobil uygulama / PWA | bazılarında | ✔ | ✔ | ✔ | kısmi | ✘ |
-| AI asistan / WhatsApp bot | Nenomed, PulseHealth | – | – | – | iddia | ✘ |
-| Reserve with Google | – | ✔ | ✔ | ? | – | ✘ |
+Fiyat ve özellikler satıcıların kendi sayfalarından okundu. `?` = sayfada yazmıyor, yok demek değildir. Birkaç rakibin fiyatı yıl sonunda değişiyor (SalonAppy, Clineo); satış metninde kullanmadan önce yeniden bakılmalı.
 
-### Fiyatlandırma örnekleri
-- **Fresha:** personel başına ~$15/ay + pazaryerinden gelen yeni müşteride **%20 komisyon**.
-- **Booksy:** $29,99/ay + ek personel ~$20 + “Boost” ile yeni müşteride %30.
-- **Setmore / SimplyBook:** freemium, ücretli paketler $5–60/ay.
-- **PulseHealth (UK):** £19 (tek kişi) – £299/ay; AI eklentileri ayrıca ücretli (AI not tutma £10,99, telefon resepsiyonisti £49).
-- **Salonrandevu:** ücretsiz plan (100 SMS, 50 randevu) + Platinum. **RandevumCepte:** tek seferlik lisans.
+### Türkiye: salon ve klinik
+| | Aylık fiyat | Sınır | Ücretsiz / deneme | Oto. WhatsApp | Kapora / online ödeme | Şube | Prim | Stok |
+|---|---|---|---|---|---|---|---|---|
+| **Biz (bugün)** | ₺250 (yıllık ₺2.000) | yok | 14 gün | ✘ (elle wa.me) | ✘ | ✘ | rapor var, prim yok | ✘ |
+| Kuaför Adisyon | ₺900 | yok | 14 gün | ✔ | ✘ | ek ücretli | ✔ | ✔ |
+| SalonAppy | ₺1.299 / 1.699 / 2.599 (KDV dahil) | personel 8 / 10 / 20 | deneme var | ek modül ₺999/ay | ek modül ₺5.000/ay | Standart+ | Full | Full |
+| Planla | ₺1.190 / 1.690 / 2.690 | 100 / 300 / sınırsız randevu | 14 gün iade | ✔ | ✔ | Plus+ | ? | ✔ |
+| Salon Randevu | ₺779 / 1.590 / 2.400 / 3.480 (vergi dahil) | personel 3 / 5 / 7 / 10 | ücretsiz plan | ? (SMS var) | ? | ? | sabit prim | Platinum |
+| RandevuNet | ücretsiz; ücretli ₺999 | yok | süresiz ücretsiz | ✔ (ücretsizde kontör) | ? | ✔ | ? | ✔ |
+| Randevumcepte | ₺1.250 / 1.800 + KDV; ayrıca ₺19.000–38.000 paketler | ? | ? | ? | ? | ? | ? | ? |
+| Clineo (klinik) | ₺1.200 / 1.800 + KDV | ? | 14 gün | ✘ (personel gönderir) | ? | Enterprise | Smart | Smart |
+| Klininfo (klinik) | ₺1.499 + KDV | ek kullanıcı ücretli | 14 gün | ✔ | ödeme isteği | ? | hakediş | ? |
 
-### Öne çıkabileceğimiz alanlar (Türkiye)
-1. **Halı saha / padel / tenis pazarı büyük ölçüde boş.** Güçlü bir Türk SaaS yok; piyasada oyuncu uygulamaları ve R10’da satılan PHP scriptleri var. Abone saatler, kapora, takım kaptanı ve bölüşülmüş ödeme ile girilebilir.
-2. **WhatsApp öncelikli:** resmi Cloud API ile otomatik hatırlatma + tek dokunuşla “Geliyorum / İptal”. Türk salon yazılımları hâlâ SMS kullanıyor.
-3. **KVKK + İYS hazır:** açık rıza kayıtları, aydınlatma metni, İYS’li SMS kampanyası. Yabancı rakipler bunu sunmuyor.
-4. **iyzico / PayTR ile kapora:** gelmeme (no-show) kaybını azaltır, kuaför ve halı sahaya kolay satılır.
-5. **e-Arşiv / e-Fatura:** Paraşüt, Logo veya Uyumsoft entegrasyonu.
-6. **Netgsm / İleti Merkezi ile SMS:** başlıklı gönderim, kullanım kadar ödeme.
-7. **Komisyonsuz model:** Fresha/Booksy’nin komisyonuna karşı sabit aylık fiyat.
+e-Fatura: SalonAppy (tüm paketler) ve Clineo'da var. Bekleme listesi: yalnızca SalonAppy'de yazıyor (ek modül ₺999/ay).
+
+### Halı saha ve kort
+| | Fiyat | Öne çıkan | Yazmayan |
+|---|---|---|---|
+| ArenaPro | ₺499,99/ay, ₺4.999,90/yıl, 7 gün ücretsiz | kapora, sabit maç ve aidat, gelmeyen takım kaydı ve uyarısı, kantin/stok, şube, 60 dk'lık saatler | bölüşülmüş ödeme, WhatsApp |
+| MISSoft | ₺2.000–12.000/yıl | otomatik SMS, çok salon, online ödeme (Gold+) | sabit maç, kapora |
+| Playtomic Manager | fiyat yazmıyor, teklifle | maç, turnuva, üyelik, POS | bölüşülmüş ödeme (okunan sayfalarda) |
+
+### Uluslararası
+| | Fiyat | Komisyon | Not |
+|---|---|---|---|
+| Fresha | tek kişi ₺415/ay, ekip ₺275/kişi/ay, 7 gün deneme; ücretsiz plan yok | yalnızca pazaryerinden gelen yeni müşteride; sayfadaki 16 ülke arasında Türkiye yok | kapora, bekleme listesi, no-show koruması; ayda 20 mesaj ücretsiz, sonrası ₺1,30–2,40 |
+| Booksy (ABD) | $34,99/ay + ek kişi $20 | isteğe bağlı Boost'ta ilk ziyarette %30 | bekleme listesi, no-show koruması |
+| SimplyBook.me | ücretsiz (10 randevu/ay), €13,9 / 29,9 / 59,9 | yok | kapora Basic+; SMS/WhatsApp kontörle |
+| Setmore | 4 kişiye kadar ücretsiz, Pro $5/kişi/ay (yıllık) | yazmıyor | kapora ve tekrar yalnız Pro |
+
+### Saat aralığını nasıl çözüyorlar
+- SimplyBook.me: tek genel "Timeframe" ayarı (5–60 dk). Tüm hizmet süreleri bunun katı olmak zorunda.
+- ArenaPro: halı sahada 60 dk'lık sabit saatler.
+- Diğerlerinin okunan sayfalarında bilgi yok.
+- Bizde: işletme ayarı, ama seçenekler iş türüne göre sınırlı. Hizmet süresi aralığın katı olmak zorunda değil.
+
+### Bundan çıkanlar
+**Eski varsayımlardan değişenler**
+- "Halı saha pazarı boş" doğru değil. ArenaPro kapora, sabit maç ve kantini aylık ₺500'e veriyor. Fark, bölüşülmüş ödeme ve herkese açık web rezervasyonunda aranmalı.
+- "Türk yazılımları hâlâ SMS kullanıyor" doğru değil. Kuaför Adisyon, Planla, RandevuNet ve Klininfo otomatik WhatsApp sunuyor; bu artık fark değil, giriş koşulu.
+- "Komisyonsuz" sözü Fresha'ya karşı Türkiye'de zayıf. Asıl fark: randevu ve personel sınırı olmaması, modüllerin ek ücretli olmaması.
+
+**Gerçek farklarımız**
+- Tek üründe 11 iş türü; terimler, modüller ve saat aralığı iş türüne göre değişiyor. İncelenen ürünler tek alana (salon, klinik, saha) odaklı.
+- Randevu ve personel sınırı yok.
+
+**Eksikler, önem sırasıyla**
+1. [ ] Otomatik hatırlatma (WhatsApp Cloud API, yedek SMS). Satışı en çok engelleyen eksik; mesaj maliyeti kontörle yansıtılabilir.
+2. [ ] Kapora / online ödeme (iyzico veya PayTR). Kuaför Adisyon'da yok, SalonAppy'de aylık ₺5.000 ek ücret; en net fırsat burada.
+3. [ ] Halı saha için abone saat: tekrarlayan kayıt var, aidat takibi ve gelmeyen takım uyarısı yok.
+4. [ ] Bekleme listesi. Rakiplerde az ve ücretli, bizim yapımızda görece küçük iş.
+5. [ ] Personel primi, stok, şube. Büyük salonlar için gerekli; ilk üçünden sonra.
+6. [ ] e-Fatura / e-Arşiv. Klinik satışında gerekecek.
 
 ---
 
@@ -387,6 +407,22 @@ Dal: üç uygulamada da `arayuz-moduler`.
 - Dolu saatteki talep onaylanınca talep kapanıyor ama takvime yazılamayabiliyordu. Artık önce randevu yazılıyor; saat doluysa talep beklemede kalıyor.
 - Randevu sitesi iptal edilen randevuları dolu, "Fark etmez" seçiliyken tek kişinin doluluğunu herkes için dolu gösteriyordu.
 - Yer seçilmeden kaydedilen randevunun notuna `[Yer: undefined]` yazılıyordu.
+- Panelden gönderilen abonelik talebi hiç kaydedilmiyordu, kullanıcı yine de "alındı" görüyordu.
+- İptal edilen randevular borca yazılıyor, bir müşterinin fazla ödemesi başkasının borcunu Özet'te kapatıyordu. Tek kaynak artık `frontend/src/lib/balance.js`.
+- Raporlarda "son 7/30 gün" gelecekteki randevuları da sayıyordu.
+- Not kaydetme, silme ve hizmet atama hataları kullanıcıya gösterilmiyordu.
+- Panel her açılışta bekleyen eski talepleri "Yeni talep" diye bildiriyordu.
+- Dışa aktarılan tabloda `=` ile başlayan metinler formül olarak çalışabiliyordu.
+- Hizmet kapanışı veya molayı aşıyorsa randevu sitesi o saati artık sunmuyor.
+
+**Saat aralığı**
+- Varsayılan her iş türünde saat başıdır. Seçenekler `shared/sectorUtils.js` içindeki `SECTOR_SLOT_INTERVALS` ile sınırlanır:
+  - Halı saha: yalnızca 60 dk (ayar ekranda görünmez).
+  - Kort, pilates, psikoloji, dil-konuşma: 60 veya 30.
+  - Fizyoterapi, diyetisyen, diş, güzellik, berber, diğer: 60, 30 veya 15.
+- Seçim `working_days.slot_interval` içinde durur, migration gerekmez. İş türü değişince izin verilmeyen değer 60 sayılır.
+- Panel takvimi en sık yarım saatlik satır gösterir; çeyrek saatlik randevu kendi satırında görünür.
+- Kapanış 24:00'e kadar seçilebilir.
 
 **Yayına alırken (elle)**
 1. [ ] Faz 1'deki 01 numaralı migration'dan sonra `20261212_01_moduller.sql` çalıştırılacak.
@@ -395,13 +431,21 @@ Dal: üç uygulamada da `arayuz-moduler`.
 
 **Açık kalanlar**
 - Bir hizmetin süresi uzatılırsa eski randevular yeniden denetlenmez; süre randevuya değil hizmete yazılı.
-- Randevu sitesi saatleri saat başı gösterir; 30 dakikalık hizmet için buçuklu saat seçilemiyor.
+- Çalışma saati ve saat aralığı yalnızca randevu sitesinde denetlenir, veritabanı işlevi denetlemez.
+- Gece yarısını geçen mesai (örn. 01:00'e kadar) desteklenmiyor; halı saha için gerekebilir.
+- Borç, hizmetin bugünkü fiyatından hesaplanır; fiyat değişince eski borçlar da değişir. Randevuya fiyat yazılmalı.
+- "Gelmedi" işaretlenen randevu borca yazılmaya devam ediyor; işletme kararı gerekiyor.
+- Panelde eski bir süper admin (`pages/SuperAdmin.jsx`) ve randevu sayfası (`PatientPortal.jsx`) duruyor; ayrı uygulamalar varken kaldırılmalı veya yönlendirilmeli.
+- Randevu sitesinde takvim "Fark etmez" sunuyor, form yine de personel seçtiriyor.
+- Backend'de yalnızca geliştirmede kullanılan nodemon için orta seviye iki güvenlik uyarısı var.
 - KVKK, gizlilik ve sözleşme sayfaları yok; tanıtım sayfasındaki tıklanmayan metinler kaldırıldı.
 - Ürün adı kararı (bkz. 6. Marka): sektör şablonlarında farklı adlar var, genel ad şimdilik "Fizyotim".
 - `npm test` (kök dizin) canlı veritabanında kayıt değiştiriyor; test projesi açılmadan çalıştırılmamalı.
 - Karekod görseli dış bir servisten (api.qrserver.com) geliyor.
 
 ### Fiyatlandırma önerisi
+Bugünkü fiyat (₺250/ay) incelenen Türk rakiplerin ücretli paketlerinin çok altında (₺500–3.480). Otomatik hatırlatma gelmeden fiyat artırmak zor; geldiğinde aşağıdaki paketler rakiplerin yine altında kalır. RandevuNet ücretsiz olduğu için yalnızca ucuzlukla satış yapmak da yeterli değil.
+
 | Paket | Fiyat (örnek) | İçerik |
 |---|---|---|
 | Başlangıç | Ücretsiz / 1 kaynak | Takvim, online rezervasyon, 50 randevu/ay |
@@ -409,7 +453,7 @@ Dal: üç uygulamada da `arayuz-moduler`.
 | İşletme | ₺1.299–1.999/ay | + kapora/online ödeme, çoklu şube, prim, stok |
 | Eklentiler | kullanım başına | SMS kontörü, WhatsApp mesajı, e-Fatura, AI bot |
 
-Komisyon alınmaz; bu Fresha/Booksy’ye karşı güçlü bir satış argümanı.
+Komisyon, randevu sınırı ve modül başına ek ücret olmaması satış metninin ana noktası olabilir (Fresha'nın komisyonu Türkiye'de görünmüyor, bkz. 3).
 
 ---
 

@@ -13,6 +13,7 @@ import {
 import { exportStaffReportToExcel } from '../lib/excelExport';
 import { useToast } from '../components/ui/Toast';
 import { getClinicSectorConfig, isModuleEnabled } from '../lib/sectorUtils';
+import { isBillable } from '../lib/balance';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#ea580c', '#6366f1'];
 
@@ -55,13 +56,12 @@ export default function Reports({
       const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       return d.getFullYear() === lm.getFullYear() && d.getMonth() === lm.getMonth();
     }
-    if (range === 'last_30_days') {
-      const t30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      return d >= t30;
-    }
-    if (range === 'last_7_days') {
-      const t7 = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      return d >= t7;
+    // Üst sınır bugün: ileri tarihli randevular "son 7 gün"e girmez
+    const days = { last_30_days: 30, last_7_days: 7 }[range];
+    if (days) {
+      const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
+      const to = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      return d >= from && d < to;
     }
     return true;
   };
@@ -84,6 +84,7 @@ export default function Reports({
     const totalGelir = filteredPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
     const totalHasta = filteredPatients.length;
     const totalSeans = filteredSessions.length;
+    const billable = filteredSessions.filter(isBillable).length;
     
     const now = new Date();
     const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -118,7 +119,7 @@ export default function Reports({
       { title: 'Toplam gelir', value: `${totalGelir.toLocaleString('tr-TR')} ₺`, trend: getTrend(thisMonthRev, lastMonthRev), icon: Wallet, color: 'emerald', isFinancial: true },
       { title: `${sector.clientSingular} sayısı`, value: totalHasta, trend: getTrend(thisMonthNewPatients, lastMonthNewPatients), icon: Users, color: 'blue' },
       { title: `Toplam ${sessLower}`, value: totalSeans, trend: getTrend(thisMonthSeans, lastMonthSeans), icon: CalendarDays, color: 'amber' },
-      { title: `Ortalama ${sessLower} tutarı`, value: totalSeans > 0 ? (totalGelir / totalSeans).toLocaleString('tr-TR', { maximumFractionDigits: 0 }) + ' ₺' : '0 ₺', trend: null, icon: Activity, color: 'purple', isFinancial: true },
+      { title: `Ortalama ${sessLower} tutarı`, value: billable > 0 ? (totalGelir / billable).toLocaleString('tr-TR', { maximumFractionDigits: 0 }) + ' ₺' : '0 ₺', trend: null, icon: Activity, color: 'purple', isFinancial: true },
     ].filter((k) => paymentsOn || !k.isFinancial);
   }, [filteredPayments, filteredPatients, filteredSessions, payments, sessions, patients, paymentsOn, sector.clientSingular, sessLower]);
 
@@ -141,20 +142,18 @@ export default function Reports({
 
   // --- Haftalık Seans Sayısı ---
   const weeklyData = useMemo(() => {
-    const weeks = [];
+    // Pazartesi başlayan haftalar; sonuncusu içinde bulunulan hafta
     const now = new Date();
-    for (let i = 7; i >= 0; i--) {
-      const start = new Date(now);
-      start.setDate(start.getDate() - i * 7);
-      const end = new Date(start);
-      end.setDate(end.getDate() + 7);
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    return Array.from({ length: 8 }, (_, i) => {
+      const start = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - (7 - i) * 7);
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
       const count = sessions.filter(s => {
-        const d = new Date(s.session_date);
-        return d >= start && d < end;
+        const d = new Date(`${s.session_date}T00:00:00`);
+        return isBillable(s) && d >= start && d < end;
       }).length;
-      weeks.push({ hafta: `H${8 - i}`, seans: count });
-    }
-    return weeks;
+      return { hafta: start.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }), seans: count };
+    });
   }, [sessions]);
 
   // --- Tedavi Dağılımı ---
@@ -213,7 +212,7 @@ export default function Reports({
       memberSessions.forEach(s => {
         const trObj = s.treatment || treatments.find(t => t.id === s.treatment_id);
         const trName = trObj?.name || 'Belirtilmemiş';
-        const trPrice = Number(trObj?.price || 0);
+        const trPrice = isBillable(s) ? Number(trObj?.price || 0) : 0;
 
         estimatedRevenue += trPrice;
 
@@ -225,7 +224,7 @@ export default function Reports({
             completed: 0,
             pending: 0,
             other: 0,
-            unit_price: trPrice,
+            unit_price: Number(trObj?.price || 0),
             total_price: 0
           };
         }
@@ -278,7 +277,7 @@ export default function Reports({
       unassignedSessions.forEach(s => {
         const trObj = s.treatment || treatments.find(t => t.id === s.treatment_id);
         const trName = trObj?.name || 'Belirtilmemiş';
-        const trPrice = Number(trObj?.price || 0);
+        const trPrice = isBillable(s) ? Number(trObj?.price || 0) : 0;
         estimatedRevenue += trPrice;
 
         if (!treatmentsMap[trName]) {
@@ -289,7 +288,7 @@ export default function Reports({
             completed: 0,
             pending: 0,
             other: 0,
-            unit_price: trPrice,
+            unit_price: Number(trObj?.price || 0),
             total_price: 0
           };
         }
@@ -410,7 +409,7 @@ export default function Reports({
 
   // Excel'e Aktar
   const handleExportStaffExcel = () => {
-    const success = exportStaffReportToExcel(flattenedTreatmentRows, 'fizyotim_personel_seans_raporu');
+    const success = exportStaffReportToExcel(flattenedTreatmentRows, sector);
     if (success) {
       toast.success('Rapor CSV olarak indirildi.');
     } else {

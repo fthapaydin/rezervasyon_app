@@ -36,7 +36,26 @@ import { getClinicSettings, isTabEnabled } from './lib/sectorUtils';
 // index.html'deki başlık: giriş yapılmamışken geçerli
 const DEFAULT_TITLE = document.title;
 
+// Adresine göre hangi uygulamanın açılacağını seçer
 function App() {
+  const hostname = window.location.hostname.toLowerCase();
+  const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
+
+  const page = (content) => (
+    <>
+      <OfflineBanner />
+      {content}
+    </>
+  );
+  if (rawPath === '/portal' || hostname.startsWith('randevu.')) return page(<PatientPortal />);
+  if (rawPath === '/superadmin' || rawPath === '/admin' || hostname.startsWith('admin.')) return page(<SuperAdmin />);
+  if (!['/', '/login', '/index.html'].includes(rawPath)) {
+    return page(<NotFound onGoHome={() => { window.location.href = '/'; }} />);
+  }
+  return <PanelApp />;
+}
+
+function PanelApp() {
   const { toast } = useToast();
   const [clinic, setClinic] = useState(() => {
     try {
@@ -72,57 +91,17 @@ function App() {
   const [selectedPatientId, setSelectedPatientId] = useState(null);
   const [openSignupOnLanding, setOpenSignupOnLanding] = useState(false);
   const lastPendingCountRef = useRef(null);
+  const requestsLoadedRef = useRef(false);
 
-  const hostname = window.location.hostname.toLowerCase();
-  const rawPath = window.location.pathname.replace(/\/+$/, '') || '/';
-
-  // 1. randevu.fizyotim.com VEYA /portal rotası -> Doğrudan Hasta Portalı (Randevu Al)
-  const isPortal = rawPath === '/portal' || hostname.startsWith('randevu.');
-  if (isPortal) {
-    return (
-      <>
-        <OfflineBanner />
-        <PatientPortal />
-      </>
-    );
-  }
-
-  // 2. admin.fizyotim.com VEYA /superadmin /admin rotası -> Doğrudan SuperAdmin Paneli
-  const isSuperAdmin = rawPath === '/superadmin' || 
-                       rawPath === '/admin' || 
-                       hostname.startsWith('admin.');
-  if (isSuperAdmin) {
-    return (
-      <>
-        <OfflineBanner />
-        <SuperAdmin />
-      </>
-    );
-  }
-
-  // 3. Geçersiz / Tanımsız URL kontrolü (404 Sayfası)
-  const validPaths = ['/', '/login', '/index.html'];
-  const is404 = !validPaths.includes(rawPath);
-  if (is404) {
-    return (
-      <>
-        <OfflineBanner />
-        <NotFound onGoHome={() => {
-          window.history.pushState({}, '', '/');
-          window.location.href = '/';
-        }} />
-      </>
-    );
-  }
-
-  // Tarayıcı masaüstü bildirim izni iste
+  // Masaüstü bildirim izni: tanıtım sayfasındaki ziyaretçiden değil, giriş yapan işletmeden istenir
   useEffect(() => {
+    if (!clinic?.id || clinic?.is_demo_sandbox) return;
     if (typeof window !== 'undefined' && 'Notification' in window) {
       if (Notification.permission === 'default') {
         Notification.requestPermission().catch(() => {});
       }
     }
-  }, []);
+  }, [clinic?.id, clinic?.is_demo_sandbox]);
 
   // Oturum: token yoksa/düşerse çıkış; varsa klinik ve yetkiler sunucudan tazelenir
   useEffect(() => {
@@ -192,7 +171,9 @@ function App() {
   const pendingCount = requests.filter(r => r.status === 'bekliyor').length;
 
   // 3. Yeni talep geldiğinde anında Ses + Toast + Masaüstü Push uyarısı
+  // (ilk yüklemede zaten bekleyen talepler yeni sayılmaz)
   useEffect(() => {
+    if (!requestsLoadedRef.current) return;
     if (lastPendingCountRef.current !== null && pendingCount > lastPendingCountRef.current) {
       // Yeni bir talep eklendi!
       playNotificationSound();
@@ -304,6 +285,7 @@ function App() {
       setStaff(isolated.staff);
       setSessions(isolated.sessions);
       setPayments(isolated.payments);
+      requestsLoadedRef.current = true;
       setRequests(isolated.requests);
     } catch (e) {
       console.error('Veri çekme hatası:', e);

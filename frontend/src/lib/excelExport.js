@@ -1,89 +1,64 @@
-// Excel CSV Export with UTF-8 BOM for full Turkish character support
-export function exportSessionsToExcel(sessions, filename = 'seanslar_listesi') {
-  if (!sessions || sessions.length === 0) {
-    console.warn('Dışa aktarılacak seans kaydı bulunamadı.');
-    return false;
-  }
+// Excel'in Türkçe sürümünde doğrudan açılan CSV (noktalı virgül + UTF-8 BOM)
 
-  const headers = [
-    'Tarih',
-    'Saat',
-    'Hasta Adı Soyadı',
-    'Telefon',
-    'Tedavi / Hizmet',
-    'Seans Ücreti (TL)',
-    'Durum'
-  ];
+const STATUS_LABELS = {
+  bekliyor: 'Bekliyor', tamamlandi: 'Tamamlandı', ertelendi: 'Ertelendi', iptal: 'İptal edildi', gelmedi: 'Gelmedi'
+};
 
-  const rows = sessions.map(s => [
-    s.session_date ? new Date(s.session_date).toLocaleDateString('tr-TR') : '',
-    s.session_time ? s.session_time.substring(0, 5) : '',
-    `"${(s.patient?.full_name || '').replace(/"/g, '""')}"`,
-    `"${(s.patient?.phone || '').replace(/"/g, '""')}"`,
-    `"${(s.treatment?.name || '').replace(/"/g, '""')}"`,
-    s.treatment?.price ? Number(s.treatment.price).toLocaleString('tr-TR') : '0',
-    s.status === 'tamamlandi' ? 'Tamamlandı' : s.status === 'ertelendi' ? 'Ertelendi' : s.status === 'iptal' ? 'İptal Edildi' : s.status === 'gelmedi' ? 'Gelmedi' : 'Bekliyor'
-  ]);
+// Ad ve not alanlarını müşteri dolduruyor: "=" gibi başlayan metni Excel formül sanıp çalıştırmasın
+function cell(value) {
+  if (typeof value === 'number') return value.toLocaleString('tr-TR', { useGrouping: false });
+  const text = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
 
-  // Semicolon delimiter (Standard for Turkish Excel) with UTF-8 BOM
-  const csvContent = '\uFEFF' + [
-    headers.join(';'),
-    ...rows.map(r => r.join(';'))
-  ].join('\r\n');
+function localDate() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
+export function buildCsv(headers, rows) {
+  return '\uFEFF' + [headers, ...rows].map((row) => row.map(cell).join(';')).join('\r\n');
+}
+
+function downloadCsv(filename, headers, rows) {
+  const url = URL.createObjectURL(new Blob([buildCsv(headers, rows)], { type: 'text/csv;charset=utf-8;' }));
   const link = document.createElement('a');
-  link.setAttribute('href', url);
-  link.setAttribute('download', `${filename}_${new Date().toISOString().split('T')[0]}.csv`);
+  link.href = url;
+  link.download = `${filename}_${localDate()}.csv`;
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
+  link.remove();
   URL.revokeObjectURL(url);
 }
 
-// Excel CSV Export for Staff Performance & Treatment Breakdown
-export function exportStaffReportToExcel(data, filename = 'personel_seans_raporu') {
-  if (!data || data.length === 0) {
-    console.warn('Dışa aktarılacak personel performans kaydı bulunamadı.');
-    return false;
-  }
+/** Takvimdeki kayıtlar. sector: getClinicSectorConfig(clinic) */
+export function exportSessionsToExcel(sessions, sector) {
+  if (!sessions?.length) return false;
+  downloadCsv('randevular',
+    ['Tarih', 'Saat', sector.clientSingular, 'Telefon', sector.serviceSingular, sector.staffSingular, 'Ücret (TL)', 'Durum'],
+    sessions.map((s) => [
+      s.session_date ? new Date(`${s.session_date}T00:00:00`).toLocaleDateString('tr-TR') : '',
+      (s.session_time || '').substring(0, 5),
+      s.patient?.full_name,
+      s.patient?.phone,
+      s.treatment?.name,
+      s.therapist?.full_name,
+      Number(s.treatment?.price || 0),
+      STATUS_LABELS[s.status] || STATUS_LABELS.bekliyor
+    ]));
+  return true;
+}
 
-  const headers = [
-    'Personel Adı Soyadı',
-    'Unvan / Rol',
-    'Tedavi / Hizmet',
-    'Toplam Seans',
-    'Tamamlanan',
-    'Bekleyen',
-    'Ertelenen / İptal',
-    'Tahmini Tutar (TL)'
-  ];
-
-  const rows = data.map(item => [
-    `"${(item.staff_name || '').replace(/"/g, '""')}"`,
-    `"${(item.staff_title || '').replace(/"/g, '""')}"`,
-    `"${(item.treatment_name || '').replace(/"/g, '""')}"`,
-    item.total_sessions || 0,
-    item.completed_sessions || 0,
-    item.pending_sessions || 0,
-    item.cancelled_or_postponed || 0,
-    item.estimated_revenue ? Number(item.estimated_revenue).toLocaleString('tr-TR') : '0'
-  ]);
-
-  const csvContent = '\uFEFF' + [
-    headers.join(';'),
-    ...rows.map(r => r.join(';'))
-  ].join('\r\n');
-
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.setAttribute('href', url);
-  link.setAttribute('download', `${filename}_${new Date().toISOString().split('T')[0]}.csv`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+/** Personel ve hizmet kırılımı (Raporlar) */
+export function exportStaffReportToExcel(data, sector) {
+  if (!data?.length) return false;
+  downloadCsv('personel_raporu',
+    [sector.staffSingular, 'Unvan', sector.serviceSingular, 'Toplam', 'Tamamlanan', 'Bekleyen', 'Ertelenen / iptal', 'Tahmini tutar (TL)'],
+    data.map((r) => [
+      r.staff_name, r.staff_title, r.treatment_name,
+      r.total_sessions || 0, r.completed_sessions || 0, r.pending_sessions || 0, r.cancelled_or_postponed || 0,
+      Number(r.estimated_revenue || 0)
+    ]));
   return true;
 }

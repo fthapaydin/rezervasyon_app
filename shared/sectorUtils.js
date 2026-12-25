@@ -645,6 +645,46 @@ export const SECTOR_MODULE_DEFAULTS = {
   genel: { packages: false, client_records: false }
 };
 
+/* ------------------------------------------------------------------
+ * Randevu başlangıç aralığı (dakika)
+ * ------------------------------------------------------------------
+ * Her iş türünde buçuklu saat olmaz: halı saha saat başı çalışır, berberde yarım saat olağandır.
+ * Listede olmayan aralık o iş türünde seçilemez. Varsayılan herkeste saat başıdır; işletme
+ * Ayarlar > Çalışma saatleri'nden değiştirir. Kayıt yeri: clinics.working_days.slot_interval
+ */
+export const DEFAULT_SLOT_INTERVAL = 60;
+
+export const SECTOR_SLOT_INTERVALS = {
+  hali_saha: [60],
+  kort: [60, 30],
+  pilates: [60, 30],
+  psikoloji: [60, 30],
+  dil_konusma: [60, 30],
+  diyetisyen: [60, 30, 15],
+  fizyoterapi: [60, 30, 15],
+  dis: [60, 30, 15],
+  guzellik: [60, 30, 15],
+  berber: [60, 30, 15],
+  genel: [60, 30, 15]
+};
+
+export const SLOT_INTERVAL_LABELS = {
+  60: 'Saat başı (09:00, 10:00)',
+  30: 'Yarım saatte bir (09:00, 09:30)',
+  15: 'Çeyrek saatte bir (09:00, 09:15)'
+};
+
+/** İş türünün izin verdiği aralıklar */
+export const slotIntervalsFor = (sectorKey) => SECTOR_SLOT_INTERVALS[sectorKey] || [DEFAULT_SLOT_INTERVAL];
+
+/** İşletmenin geçerli aralığı; iş türü değişip eski seçim uygunsuz kaldıysa saat başına döner. */
+export function getSlotInterval(clinic) {
+  const settings = getClinicSettings(clinic);
+  const sectorKey = SECTOR_PRESETS[settings.sector_type] ? settings.sector_type : 'fizyoterapi';
+  const chosen = Number(settings.slot_interval);
+  return slotIntervalsFor(sectorKey).includes(chosen) ? chosen : DEFAULT_SLOT_INTERVAL;
+}
+
 export const CORE_TABS = ['dashboard', 'sessions', 'patients', 'treatments', 'staff', 'settings'];
 
 export function getClinicModules(clinic) {

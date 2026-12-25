@@ -11,6 +11,7 @@ import { LocationBadge } from '../components/common/LocationSelector';
 import { getClinicSectorConfig, getClinicSettings, isModuleEnabled } from '../lib/sectorUtils';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../components/ui/Toast';
+import { listDebtors, sumPayments } from '../lib/balance';
 
 export default function Dashboard({ clinic, patients, sessions, payments, onPatientClick, setActiveTab, requests = [], onNavigateToRequests }) {
   const sector = getClinicSectorConfig(clinic);
@@ -73,15 +74,17 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
     setUpgradeSubmitting(true);
     try {
       const planLabel = selectedPlan === 'yillik' ? 'Yıllık Avantaj Paketi (₺2.000 / yıl)' : 'Aylık Standart Paket (₺250 / ay)';
-      await supabase.from('demo_requests').insert([{
+      const { error } = await supabase.from('demo_requests').insert([{
         clinic_name: `[PAKET SATIN ALMA] ${clinic?.name || 'İşletme'}`,
-        contact_name: clinic?.owner_name || clinic?.name || 'Yetkili',
-        phone: clinic?.phone || '',
+        full_name: clinic?.owner_name || clinic?.name || 'Yetkili',
+        phone: clinic?.phone || '-',
         email: clinic?.email || '',
         city: clinic?.city || '',
-        note: `Seçilen Plan: ${planLabel} | Klinik ID: ${clinic?.id || '-'} | Sektör: ${sector.key}`,
+        plan: selectedPlan === 'yillik' ? 'yillik-kampanya' : 'aylik-standart',
+        notes: `Seçilen plan: ${planLabel} | İşletme kaydı: ${clinic?.id || '-'} | İş türü: ${sector.shortLabel}`,
         status: 'bekliyor'
       }]);
+      if (error) throw error;
       setUpgradeSuccess(true);
       toast.success('Talebiniz alındı. Ödeme ve fatura bilgileri e-postayla gönderilecek.', 'Talep alındı');
     } catch {
@@ -94,12 +97,11 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
     }
   };
 
-  const totalRevenue = payments.reduce((sum, p) => sum + Number(p.amount), 0);
+  const totalRevenue = sumPayments(payments);
   const pending = sessions.filter(s => s.status === 'bekliyor');
   const completed = sessions.filter(s => s.status === 'tamamlandi');
   const pendingRequests = requests.filter(r => r.status === 'bekliyor');
-  const totalSessionValue = sessions.reduce((sum, s) => sum + Number(s.treatment?.price || 0), 0);
-  const totalDebt = Math.max(0, totalSessionValue - totalRevenue);
+  const totalDebt = listDebtors(patients, sessions, payments).reduce((sum, d) => sum + d.debt, 0);
 
   const showOnboardingCard = !clinic?.is_demo_sandbox && !dismissOnboarding && (patients.length === 0 || sessions.length === 0);
   const completedSteps = 1 + (patients.length > 0 ? 1 : 0) + (sessions.length > 0 ? 1 : 0);

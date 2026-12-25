@@ -2,11 +2,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  getClinicSettings, getClinicModules, getClinicSectorConfig, isTabEnabled, MODULES, SECTOR_LIST, SECTOR_PRESETS
+  getClinicSettings, getClinicModules, getClinicSectorConfig, isTabEnabled, MODULES,
+  SECTOR_LIST, SECTOR_PRESETS, SECTOR_SLOT_INTERVALS, SLOT_INTERVAL_LABELS, getSlotInterval
 } from '../shared/sectorUtils.js';
-import { getClinicSchedule, isBreakSlot, isDayWorkingHour } from '../shared/scheduleUtils.js';
+import {
+  dayKeyOf, fitsWorkingHours, getClinicSchedule, getTimeSlots, isBreakSlot, isDayWorkingHour, slotRow
+} from '../shared/scheduleUtils.js';
 import { findConflict, freeStaff, slotRange, splitConflicts } from '../shared/conflictUtils.js';
 import { MESSAGE_TYPES, renderMessage } from '../shared/messageUtils.js';
+import { clientBalance, listDebtors, sessionDue } from '../frontend/src/lib/balance.js';
+import { buildCsv } from '../frontend/src/lib/excelExport.js';
 import { encodeSessionNotes, getClinicLocations, getSessionLocation } from '../shared/sessionLocationUtils.js';
 
 // Kayıtla açılan hesap: iki kolon da dolu gelir
@@ -108,6 +113,54 @@ test('randevu sitesi boş personeli süreye göre bulur', () => {
   assert.deepEqual(freeStaff(range, ['p1'], [appt('14:00')], treatments), []);
   assert.deepEqual(freeStaff(range, ['p1'], [appt('14:00', { therapist_id: null })], treatments), []);
   assert.deepEqual(freeStaff(range, ['p1', 'p2'], [appt('14:00', { status: 'iptal' })], treatments), ['p1', 'p2']);
+});
+
+const biz = (settings, extra = {}) => ({ work_start_time: '09:00', work_end_time: '19:00', working_days: { sector_type: 'berber', active_days: ['Pzt', 'Sal'], break_enabled: false, ...settings }, ...extra });
+
+test('saat aralığı iş türüne göre sınırlanır, varsayılan saat başıdır', () => {
+  for (const key of Object.keys(SECTOR_PRESETS)) {
+    assert.ok(SECTOR_SLOT_INTERVALS[key]?.includes(60), key);
+    SECTOR_SLOT_INTERVALS[key].forEach((m) => assert.ok(SLOT_INTERVAL_LABELS[m]));
+    assert.equal(getSlotInterval({ working_days: { sector_type: key } }), 60);
+  }
+  assert.equal(getSlotInterval(biz({ slot_interval: 30 })), 30);
+  assert.equal(getSlotInterval(biz({ slot_interval: 7 })), 60);
+  assert.equal(getSlotInterval(biz({ slot_interval: 30, sector_type: 'hali_saha' })), 60, 'halı sahada buçuk yok');
+});
+
+test('takvim saatleri mesai ve aralığa göre üretilir', () => {
+  const hourly = getTimeSlots(getClinicSchedule(biz({})));
+  assert.deepEqual([hourly[0], hourly.at(-1), hourly.length], ['09:00', '18:00', 10]);
+  const half = getTimeSlots(getClinicSchedule(biz({ slot_interval: 30 })));
+  assert.deepEqual([half[1], half.at(-1), half.length], ['09:30', '18:30', 20]);
+  const night = getTimeSlots(getClinicSchedule(biz({ sector_type: 'hali_saha' }, { work_start_time: '16:00', work_end_time: '24:00' })));
+  assert.deepEqual([night[0], night.at(-1)], ['16:00', '23:00']);
+  assert.deepEqual([slotRow('14:45', 30), slotRow('14:45:00', 60)], ['14:30', '14:00']);
+  assert.equal(dayKeyOf('2026-12-29'), 'Sal');
+});
+
+test('hizmet kapanışı ve molayı aşamaz', () => {
+  const s = getClinicSchedule(biz({ break_enabled: true, break_start: '12:00', break_end: '13:00' }));
+  assert.equal(isDayWorkingHour('Pzt', '19:00', s), false, 'kapanış saatinde randevu başlamaz');
+  assert.equal(fitsWorkingHours('Pzt', '18:00', 60, s), true);
+  assert.equal(fitsWorkingHours('Pzt', '18:00', 90, s), false);
+  assert.equal(fitsWorkingHours('Pzt', '11:30', 30, s), true);
+  assert.equal(fitsWorkingHours('Pzt', '11:30', 60, s), false);
+  assert.equal(fitsWorkingHours('Pzt', '12:30', 30, s), false);
+  assert.equal(fitsWorkingHours('Paz', '10:00', 30, s), false);
+});
+
+test('iptal edilen randevu borç yazmaz, fazla ödeme başkasının borcunu kapatmaz', () => {
+  const s = (id, patient_id, price, status = 'bekliyor') => ({ id, patient_id, status, treatment: { price } });
+  const sessions = [s('a', 'p1', 600), s('b', 'p1', 400, 'iptal'), s('c', 'p2', 500)];
+  const payments = [{ patient_id: 'p1', session_id: 'a', amount: 900 }];
+  assert.deepEqual(clientBalance(sessions.slice(0, 2), []), { totalCost: 600, paid: 0, debt: 600 });
+  assert.deepEqual(listDebtors([{ id: 'p1' }, { id: 'p2' }], sessions, payments).map((d) => [d.id, d.debt, d.sessionCount]), [['p2', 500, 1]]);
+  assert.equal(sessionDue(sessions[1], []), 0);
+});
+
+test('Excel çıktısı formül çalıştırmaz, sayıları bozmaz', () => {
+  assert.equal(buildCsv(['Ad', 'Tutar'], [['=HYPERLINK("x")', 1200.5]]), '\uFEFF"Ad";"Tutar"\r\n"\'=HYPERLINK(""x"")";1200,5');
 });
 
 test('yer etiketi seçim yapılmasa da doğru yazılır ve okunur', () => {

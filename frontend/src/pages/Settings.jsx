@@ -8,9 +8,12 @@ import {
   Coffee, Calendar, Copy, Sparkles, Check, Eye, EyeOff, Lock, KeyRound, Plus, Trash2, Layers, Sliders
 } from 'lucide-react';
 import { useToast } from '../components/ui/Toast';
-import { ALL_DAYS, DAY_FULL_NAMES, TIME_OPTIONS, getClinicSchedule } from '../lib/scheduleUtils';
+import { ALL_DAYS, DAY_FULL_NAMES, END_TIME_OPTIONS, TIME_OPTIONS, getClinicSchedule } from '../lib/scheduleUtils';
 import { getClinicLocations } from '../lib/sessionLocationUtils';
-import { SECTOR_LIST, SECTOR_PRESETS, getClinicSectorConfig, getClinicModules, getClinicSettings, MODULES } from '../lib/sectorUtils';
+import {
+  SECTOR_LIST, SECTOR_PRESETS, getClinicSectorConfig, getClinicModules, getClinicSettings,
+  MODULES, DEFAULT_SLOT_INTERVAL, SLOT_INTERVAL_LABELS, slotIntervalsFor
+} from '../lib/sectorUtils';
 import { MESSAGE_TYPES, MESSAGE_VARIABLES } from '../lib/messageUtils';
 
 const THEME_COLORS = [
@@ -50,6 +53,8 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
   const previewComplaint = customTerms.complaintLabel?.trim() || activePreset.complaintLabel;
 
   const [schedule, setSchedule] = useState(() => getClinicSchedule(clinic));
+  const slotIntervals = slotIntervalsFor(sectorType);
+  const slotInterval = slotIntervals.includes(schedule.slot_interval) ? schedule.slot_interval : DEFAULT_SLOT_INTERVAL;
   const [formData, setFormData] = useState({
     name: clinic?.name || '',
     owner_name: clinic?.owner_name || '',
@@ -265,6 +270,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
       const fullSchedule = {
         ...getClinicSettings(clinic),
         ...schedule,
+        slot_interval: slotInterval,
         active_days: activeDaysList,
         session_locations: sessionLocations,
         sector_type: sectorType,
@@ -802,6 +808,22 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
           </p>
         </div>
 
+        {/* ─── Randevu başlangıç aralığı (iş türü izin veriyorsa) ─── */}
+        {slotIntervals.length > 1 && (
+          <div>
+            <label htmlFor="slot-interval" className="block text-[12px] font-bold text-slate-700 mb-1.5">Randevular ne sıklıkla başlasın?</label>
+            <select
+              id="slot-interval"
+              value={slotInterval}
+              onChange={(e) => setSchedule(prev => ({ ...prev, slot_interval: Number(e.target.value) }))}
+              className="input-field bg-white sm:max-w-xs"
+            >
+              {slotIntervals.map(m => <option key={m} value={m}>{SLOT_INTERVAL_LABELS[m]}</option>)}
+            </select>
+            <p className="text-[11px] text-slate-500 mt-1.5">Randevu sayfasında ve takvimde görünen saatler buna göre sıralanır. Panelden istediğiniz dakikayı yine yazabilirsiniz.</p>
+          </div>
+        )}
+
         {/* ─── Gün Bazlı Saat Seçici ─── */}
         <div className="space-y-2.5">
           <label className="block text-[12px] font-bold text-slate-700">
@@ -848,7 +870,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
                         onChange={(e) => updateDaySchedule(dayKey, 'start', e.target.value)}
                         className="input-field bg-white h-8 text-[12px] w-24 py-1"
                       >
-                        {TIME_OPTIONS.filter(t => t <= '14:00').map(t => (
+                        {TIME_OPTIONS.filter(t => t <= '20:00').map(t => (
                           <option key={t} value={t}>{t}</option>
                         ))}
                       </select>
@@ -861,7 +883,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
                         onChange={(e) => updateDaySchedule(dayKey, 'end', e.target.value)}
                         className="input-field bg-white h-8 text-[12px] w-24 py-1"
                       >
-                        {TIME_OPTIONS.filter(t => t > dayConf.start).map(t => (
+                        {END_TIME_OPTIONS.filter(t => t > dayConf.start).map(t => (
                           <option key={t} value={t}>{t}</option>
                         ))}
                       </select>

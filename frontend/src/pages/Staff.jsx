@@ -238,11 +238,13 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
 
           if (shouldHave && !doesHave) {
             const updatedStaff = [...currentStaff, targetStaffId];
-            await supabase.from('treatments').update({ assigned_staff_ids: updatedStaff }).eq('id', tr.id);
+            const { error: assignErr } = await supabase.from('treatments').update({ assigned_staff_ids: updatedStaff }).eq('id', tr.id);
+            if (assignErr) throw assignErr;
             await syncTreatmentStaffToClinic(clinic, tr.id, updatedStaff);
           } else if (!shouldHave && doesHave) {
             const updatedStaff = currentStaff.filter(id => id !== targetStaffId);
-            await supabase.from('treatments').update({ assigned_staff_ids: updatedStaff }).eq('id', tr.id);
+            const { error: assignErr } = await supabase.from('treatments').update({ assigned_staff_ids: updatedStaff }).eq('id', tr.id);
+            if (assignErr) throw assignErr;
             await syncTreatmentStaffToClinic(clinic, tr.id, updatedStaff);
           }
         }
@@ -276,7 +278,8 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
         const currentStaff = getTreatmentAssignedStaff(tr, clinic);
         if (currentStaff.includes(staffToDelete.id)) {
           const updatedStaff = currentStaff.filter(id => id !== staffToDelete.id);
-          await supabase.from('treatments').update({ assigned_staff_ids: updatedStaff }).eq('id', tr.id);
+          const { error: assignErr } = await supabase.from('treatments').update({ assigned_staff_ids: updatedStaff }).eq('id', tr.id);
+          if (assignErr) throw assignErr;
           await syncTreatmentStaffToClinic(clinic, tr.id, updatedStaff);
         }
       }
