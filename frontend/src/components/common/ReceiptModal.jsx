@@ -8,7 +8,7 @@ import {
   Copy, 
   Check, 
   User, 
-  Stethoscope, 
+  UserRound, 
   Calendar, 
   CreditCard, 
   Building2, 
@@ -211,7 +211,7 @@ export default function ReceiptModal({
               {/* Sağ: Seans & Doktor */}
               <div className="space-y-1.5 bg-white p-3.5 rounded-lg border border-slate-100 shadow-2xs">
                 <div className="flex items-center gap-1.5 text-emerald-700 font-semibold text-[11px] tracking-wider">
-                  <Stethoscope size={12} />
+                  <UserRound size={12} />
                   <span>{sector.sessionSingular} ve {sector.staffSingular.toLocaleLowerCase('tr-TR')}</span>
                 </div>
                 <p className="font-bold text-slate-900 text-[14px]">{doctorName}</p>

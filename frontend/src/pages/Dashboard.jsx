@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { bookingUrlFor } from '../lib/bookingUrl';
 import {
   MessageCircle, Users, Calendar, Wallet, CreditCard, Eye, EyeOff,
   CheckCircle2, Sparkles, Copy, Check, Crown, X, ArrowRight
@@ -7,7 +8,7 @@ import { sendWhatsAppReminder } from '../lib/reminder';
 import EmptyState from '../components/ui/EmptyState';
 import { getSessionLocation } from '../lib/sessionLocationUtils';
 import { LocationBadge } from '../components/common/LocationSelector';
-import { getClinicSectorConfig, isModuleEnabled } from '../lib/sectorUtils';
+import { getClinicSectorConfig, getClinicSettings, isModuleEnabled } from '../lib/sectorUtils';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../components/ui/Toast';
 
@@ -48,9 +49,7 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
     });
   };
 
-  const bookingUrl = clinic?.slug
-    ? `https://randevu.fizyotim.com/?klinik=${encodeURIComponent(clinic.slug)}`
-    : 'https://randevu.fizyotim.com';
+  const bookingUrl = bookingUrlFor(clinic);
 
   const handleCopyBookingLink = async () => {
     try {
@@ -62,7 +61,7 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
   };
 
   // Deneme süresi hesaplama
-  const trialEndsIso = clinic?.trial_ends_at || clinic?.working_days?.trial_ends_at || clinic?.working_schedule?.trial_ends_at || null;
+  const trialEndsIso = clinic?.trial_ends_at || getClinicSettings(clinic).trial_ends_at || null;
   const isTrialClinic = !clinic?.is_demo_sandbox && (clinic?.status === 'deneme' || Boolean(trialEndsIso));
   const remainingTrialDays = (() => {
     if (!trialEndsIso) return 14;
@@ -376,7 +375,7 @@ export default function Dashboard({ clinic, patients, sessions, payments, onPati
                           </p>
                         </div>
                         <button
-                          onClick={() => sendWhatsAppReminder(s)}
+                          onClick={() => sendWhatsAppReminder(s, clinic)}
                           className="h-7 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
                           title="WhatsApp ile hatırlat"
                         >

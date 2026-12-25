@@ -1,15 +1,12 @@
 import { useRef, useState } from 'react';
-import { QrCode, Printer, Download, Copy, Check, X, Building2, Sparkles, Smartphone } from 'lucide-react';
-import { getClinicSectorConfig } from '../lib/sectorUtils';
+import { Printer, Download, Copy, Check, X } from 'lucide-react';
+import { bookingUrlFor } from '../lib/bookingUrl';
 
 export default function QRCodeModal({ clinic, onClose }) {
-  const sector = getClinicSectorConfig(clinic);
   const [copied, setCopied] = useState(false);
   const printRef = useRef(null);
 
-  const bookingUrl = clinic?.slug 
-    ? `https://fizyo-booking.vercel.app/?clinic=${clinic.slug}`
-    : 'https://fizyo-booking.vercel.app';
+  const bookingUrl = bookingUrlFor(clinic);
 
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(bookingUrl)}&margin=10`;
 
@@ -49,7 +46,7 @@ export default function QRCodeModal({ clinic, onClose }) {
       />
 
       {/* Modal Card */}
-      <div className="relative bg-white rounded-3xl shadow-2xl max-w-lg w-full p-6 md:p-8 z-10 animate-in zoom-in-95 duration-200 border border-gray-100 max-h-[92vh] overflow-y-auto">
+      <div className="relative bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 md:p-8 z-10 animate-in zoom-in-95 duration-200 border border-gray-100 max-h-[92vh] overflow-y-auto">
         
         {/* Close Button */}
         <button
@@ -59,73 +56,16 @@ export default function QRCodeModal({ clinic, onClose }) {
           <X size={16} />
         </button>
 
-        {/* Modal Header */}
-        <div className="flex items-center gap-2.5 mb-5 pb-3 border-b border-gray-100">
-          <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <QrCode size={18} />
-          </div>
-          <div>
-            <h3 className="text-[16px] font-bold text-gray-900">Randevu QR kodu</h3>
-            <p className="text-[12px] text-gray-400">Yazdırıp masaya ya da girişe koyabilirsiniz</p>
-          </div>
-        </div>
+        <h3 className="text-base font-semibold text-gray-900 pr-10">Karekod</h3>
+        <p className="mt-0.5 mb-5 text-[13px] text-gray-500">Masaya ya da vitrine koymak için yazdırın.</p>
 
-        {/* PRINTABLE STAND CONTAINER */}
-        <div 
-          ref={printRef}
-          className="bg-slate-50 border-2 border-emerald-600/30 rounded-3xl p-6 text-center shadow-md relative overflow-hidden"
-        >
-          {/* Clinic Brand Header */}
-          <div className="flex flex-col items-center gap-2 mb-4">
-            {clinic?.logo_url ? (
-              <img src={clinic.logo_url} alt="Logo" className="w-12 h-12 rounded-2xl object-contain shadow-2xs border border-gray-200 p-1 bg-white" />
-            ) : (
-              <div 
-                className="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-md"
-                style={{ backgroundColor: clinic?.theme_color || '#059669' }}
-              >
-                {clinic?.name?.charAt(0) || 'F'}
-              </div>
-            )}
-            <div>
-              <h4 className="text-[17px] font-extrabold text-gray-900">{clinic?.name || sector.businessSingular}</h4>
-              <p className="text-[11px] text-emerald-700 font-semibold tracking-wide">Online randevu</p>
-            </div>
-          </div>
-
-          {/* Slogan */}
-          <div className="bg-emerald-600 text-white rounded-2xl py-2 px-3 mb-4 shadow-sm">
-            <p className="text-[13px] font-bold tracking-tight">
-              Randevunuzu buradan alabilirsiniz
-            </p>
-          </div>
-
-          {/* QR Code Frame */}
-          <div className="w-48 h-48 bg-white p-3 rounded-2xl border-2 border-gray-200/90 shadow-sm mx-auto mb-4 flex items-center justify-center">
-            <img 
-              src={qrImageUrl} 
-              alt="Randevu Karekodu" 
-              className="w-full h-full object-contain"
-            />
-          </div>
-
-          {/* Instructions */}
-          <div className="space-y-1.5 text-[11px] text-gray-600 max-w-xs mx-auto">
-            <div className="flex items-center gap-2 text-left bg-white/80 p-1.5 px-2.5 rounded-xl border border-gray-100">
-              <Smartphone size={14} className="text-emerald-600 shrink-0" />
-              <span>Telefonunuzun kamerasını karekoda tutun.</span>
-            </div>
-            <div className="flex items-center gap-2 text-left bg-white/80 p-1.5 px-2.5 rounded-xl border border-gray-100">
-              <Sparkles size={14} className="text-emerald-600 shrink-0" />
-              <span>Uygun saati seçip randevunuzu oluşturun.</span>
-            </div>
-          </div>
-
-          {/* Stand Footer */}
-          <div className="mt-4 pt-3 border-t border-emerald-100 text-[10px] text-gray-400 font-medium flex items-center justify-between px-2">
-            <span>{clinic?.phone || ''}</span>
-            <span>Online randevu</span>
-          </div>
+        {/* Yazdırılan alan */}
+        <div ref={printRef} className="rounded-2xl border border-gray-200 bg-white p-8 text-center">
+          {clinic?.logo_url && <img src={clinic.logo_url} alt="" className="h-12 mx-auto mb-3 object-contain" />}
+          <p className="text-lg font-semibold text-gray-900">{clinic?.name}</p>
+          <img src={qrImageUrl} alt="Randevu karekodu" className="w-48 h-48 mx-auto my-5" />
+          <p className="text-sm text-gray-700">Randevu almak için kameranızı karekoda tutun.</p>
+          {clinic?.phone && <p className="mt-1 text-[13px] text-gray-500">{clinic.phone}</p>}
         </div>
 
         {/* Action Buttons */}
@@ -133,7 +73,7 @@ export default function QRCodeModal({ clinic, onClose }) {
           <button
             onClick={handlePrint}
             className="h-10 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm cursor-pointer"
-            title="Yazdır"
+           
           >
             <Printer size={14} />
             <span>Yazdır</span>
@@ -142,10 +82,10 @@ export default function QRCodeModal({ clinic, onClose }) {
           <button
             onClick={handleDownloadImage}
             className="h-10 px-3 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-[12px] font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-            title="Yalnızca QR görselini indir"
+            title="Sadece QR Kod Görselini İndir"
           >
             <Download size={14} />
-            <span>QR İndir</span>
+            <span>İndir</span>
           </button>
 
           <button

@@ -1,3 +1,6 @@
+// OTOMATİK KOPYA — kaynak: rezervasyon_app/shared/scheduleUtils.js. Burada düzenlemeyin.
+import { getClinicSettings } from './sectorUtils.js';
+
 export const ALL_DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 
 export const DAY_FULL_NAMES = {
@@ -17,40 +20,41 @@ export const TIME_OPTIONS = [
 ];
 
 export function getClinicSchedule(clinic) {
-  const wd = clinic?.working_schedule || clinic?.working_days;
+  const settings = getClinicSettings(clinic);
+  const activeDays = Array.isArray(settings.active_days) ? settings.active_days : null;
+  const breakEnabled = typeof settings.break_enabled === 'boolean' ? settings.break_enabled : !settings.days;
+  const base = {
+    break_enabled: breakEnabled,
+    break_start: settings.break_start || '12:00',
+    break_end: settings.break_end || '13:00'
+  };
 
-  if (wd && typeof wd === 'object' && !Array.isArray(wd) && wd.days) {
-    const activeDays = wd.active_days || Object.keys(wd.days).filter(k => wd.days[k]?.active);
+  if (settings.days) {
     return {
-      active_days: activeDays,
-      break_enabled: !!wd.break_enabled,
-      break_start: wd.break_start || '12:00',
-      break_end: wd.break_end || '13:00',
-      days: wd.days
+      ...base,
+      active_days: activeDays || Object.keys(settings.days).filter(k => settings.days[k]?.active),
+      days: settings.days
     };
   }
 
-  // Fallback: Eski dizi formatı veya boş veri
-  const activeArr = Array.isArray(wd) ? wd : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+  // Gün gün saat girilmemiş: işletmenin genel açılış/kapanış saatleri her açık güne uygulanır.
+  // Hiç ayarı olmayan eski kayıtlarda cumartesi yarım gün sayılır.
+  const isLegacy = !settings.sector_type;
+  const open = activeDays || ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
   const start = clinic?.work_start_time || '08:00';
   const end = clinic?.work_end_time || '20:00';
 
-  const defaultDays = {};
+  const days = {};
   ALL_DAYS.forEach(d => {
-    defaultDays[d] = {
-      active: activeArr.includes(d),
-      start: d === 'Cmt' ? '10:00' : start,
-      end: d === 'Cmt' ? '16:00' : end
+    const halfDay = isLegacy && d === 'Cmt';
+    days[d] = {
+      active: open.includes(d),
+      start: halfDay ? '10:00' : start,
+      end: halfDay ? '16:00' : end
     };
   });
 
-  return {
-    active_days: activeArr,
-    break_enabled: true,
-    break_start: '12:00',
-    break_end: '13:00',
-    days: defaultDays
-  };
+  return { ...base, active_days: open, days };
 }
 
 // Belirli bir gün ve saat mola aralığına denk geliyor mu?

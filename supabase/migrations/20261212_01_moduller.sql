@@ -1,5 +1,6 @@
 -- Modüller: işletme "Online randevu" modülünü kapattıysa herkese açık siteden talep alınmaz.
--- Modül ayarı clinics.working_days.modules.online_booking (false = kapalı) içinde durur;
+-- Modül ayarı clinics.working_days.modules.online_booking (false = kapalı) içinde durur; orada yoksa
+-- working_schedule'a bakılır (uygulamalardaki getClinicSettings ile aynı öncelik);
 -- anahtar yoksa açık kabul edilir. Arayüz zaten gizliyor; bu kontrol doğrudan RPC çağrısına karşı.
 -- 20261211_01 sonrası çalıştırılır; tekrar çalıştırılabilir.
 begin;
@@ -10,6 +11,9 @@ language sql immutable as $$
      and coalesce(
            case when jsonb_typeof(c.working_days) = 'object'
                 then (c.working_days -> 'modules' ->> 'online_booking')::boolean
+           end,
+           case when jsonb_typeof(c.working_schedule) = 'object'
+                then (c.working_schedule -> 'modules' ->> 'online_booking')::boolean
            end,
            true)
 $$;

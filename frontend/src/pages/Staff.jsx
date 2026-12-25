@@ -3,16 +3,17 @@ import axios from 'axios';
 import { supabase } from '../lib/supabase';
 import { API_URL } from '../lib/api';
 import { 
-  Users, Plus, X, Pencil, Trash2, ShieldCheck, Stethoscope, UserCheck, Phone, Mail, 
+  Users, Plus, X, Pencil, Trash2, ShieldCheck, UserRound, UserCheck, Phone, Mail, 
   CheckCircle2, KeyRound, Layers, Check, Copy, Shield, Lock, Activity, Eye, EyeOff
 } from 'lucide-react';
 import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { 
-  ALL_TABS, getDefaultTabsForRole, getStaffAllowedTabs, syncStaffMetaToClinic,
+  getDefaultTabsForRole, getStaffAllowedTabs, syncStaffMetaToClinic,
   getTreatmentAssignedStaff, syncTreatmentStaffToClinic, getStaffAssignedTreatments
 } from '../lib/rbacUtils';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
+import { visibleNavigation } from '../lib/navigation';
 
 const COLOR_PRESETS = [
   '#059669', // Emerald
@@ -27,10 +28,12 @@ const COLOR_PRESETS = [
 export default function Staff({ clinic, staff = [], treatments = [], refresh }) {
   const { toast } = useToast();
   const sector = getClinicSectorConfig(clinic);
+  // Yetki listesi menüyle aynı kaynaktan gelir: sektör terimleri ve kapalı modüller buraya da yansır
+  const tabOptions = visibleNavigation(clinic).flatMap((g) => g.items);
 
   const ROLE_MAP = {
     admin:     { label: 'Yönetici', icon: ShieldCheck, bg: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-    therapist: { label: sector.staffSingular,                         icon: Stethoscope,  bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    therapist: { label: sector.staffSingular,                         icon: UserRound,  bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
     secretary: { label: 'Danışma',                                   icon: UserCheck,    bg: 'bg-amber-50 text-amber-700 border-amber-200' },
   };
 
@@ -692,7 +695,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setFormData({ ...formData, allowed_tabs: ALL_TABS.map(t => t.id) })}
+                      onClick={() => setFormData({ ...formData, allowed_tabs: tabOptions.map(t => t.id) })}
                       className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 hover:underline cursor-pointer"
                     >
                       Tümü
@@ -709,7 +712,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {ALL_TABS.map((tab) => {
+                  {tabOptions.map((tab) => {
                     const isChecked = formData.allowed_tabs?.includes(tab.id);
                     return (
                       <label
@@ -728,7 +731,7 @@ export default function Staff({ clinic, staff = [], treatments = [], refresh }) 
                         />
                         <div className="min-w-0 flex-1">
                           <div className="text-[12px] font-bold leading-tight">{tab.label}</div>
-                          <div className="text-[10px] text-gray-400 truncate mt-0.5">{tab.desc}</div>
+                          <div className="text-[10px] text-gray-400 truncate mt-0.5">{tab.subtitle}</div>
                         </div>
                       </label>
                     );

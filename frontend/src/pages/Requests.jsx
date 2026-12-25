@@ -3,7 +3,7 @@ import axios from 'axios';
 import { supabase } from '../lib/supabase';
 import { API_URL } from '../lib/api';
 import { 
-  CheckCircle, XCircle, Clock, Calendar, Phone, Stethoscope, MessageSquare, X, Send, UserCheck, Check 
+  CheckCircle, XCircle, Clock, Calendar, Phone, UserRound, MessageSquare, X, Send, UserCheck, Check 
 } from 'lucide-react';
 import { useToast } from '../components/ui/Toast';
 import { 

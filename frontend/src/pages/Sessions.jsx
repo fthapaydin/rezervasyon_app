@@ -8,11 +8,10 @@ import { CSS } from '@dnd-kit/utilities';
 import { 
   Plus, X, ChevronLeft, ChevronRight, ChevronDown, Clock, CheckCircle2, Repeat, 
   MessageCircle, Calendar, List, ListFilter, FileSpreadsheet,
-  Edit2, Trash2, XCircle, Stethoscope, GripVertical, Move,
+  Edit2, Trash2, XCircle, UserRound, GripVertical, Move,
   Copy, ClipboardCheck, Layers, Check, UserX, AlertTriangle
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { sendWhatsAppReminder } from '../lib/reminder';
 import { exportSessionsToExcel } from '../lib/excelExport';
 import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
@@ -976,7 +975,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
           )}
           {staff.length > 0 && (
             <div className="flex items-center gap-1.5">
-              <Stethoscope size={15} className="text-gray-400" />
+              <UserRound size={15} className="text-gray-400" />
               {isTherapistRole ? (
                 <div className="h-8 px-2.5 rounded-lg border border-emerald-200 bg-emerald-50 text-[12px] font-bold text-emerald-800 flex items-center gap-1.5 shadow-2xs">
                   <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />

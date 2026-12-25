@@ -240,10 +240,10 @@ app.post('/api/auth/register-clinic', signupLimiter, async (req, res) => {
       sector_type: chosenSector,
       trial_ends_at: trialEndsAt,
       active_days: isPitch ? ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'] : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
-      break_enabled: !isPitch,
+      break_enabled: !RESOURCE_SECTORS[chosenSector],
       break_start: '12:30',
       break_end: '13:30',
-      session_locations: isPitch || chosenSector === 'berber' ? ['klinik'] : ['klinik', 'online'],
+      session_locations: ['hali_saha', 'kort', 'berber', 'genel'].includes(chosenSector) ? ['klinik'] : ['klinik', 'online'],
       tenant_treatment_ids: [],
       tenant_patient_ids: []
     };
@@ -278,7 +278,7 @@ app.post('/api/auth/register-clinic', signupLimiter, async (req, res) => {
         .from('staff')
         .insert([{
           clinic_id: newClinic.id,
-          full_name: isPitch ? 'Saha 1 (Ana Saha)' : String(owner_name).trim(),
+          full_name: RESOURCE_SECTORS[chosenSector] || String(owner_name).trim(),
           role: 'admin',
           title: SECTOR_STAFF_TITLES[chosenSector] || 'İşletme Sahibi',
           color: newClinic.theme_color || '#059669',
@@ -884,23 +884,14 @@ app.post('/api/whatsapp/send-template', requireAuth, async (req, res) => {
     // 1. Kliniğin WhatsApp ayarlarını kontrol et
     let clinicConfig = null;
     if (clinic_id) {
-      const { data: cl } = await req.db.from('clinics').select('name, whatsapp_api_key, whatsapp_phone_id, auto_whatsapp_enabled').eq('id', clinic_id).maybeSingle();
+      const { data: cl } = await req.db.from('clinics').select('name, working_days, working_schedule, whatsapp_api_key, whatsapp_phone_id, auto_whatsapp_enabled').eq('id', clinic_id).maybeSingle();
       clinicConfig = cl;
     }
 
-    const clinicTitle = clinicConfig?.name || "Fizyoterapi Kliniği";
-
-    // Mesaj Metni Oluştur
-    let messageText = '';
-    if (type === 'approval') {
-      messageText = `Merhaba Sn. ${patient_name}, ${clinicTitle} kliniğimizdeki ${date} saat ${time} için planlanan ${treatment_name || 'tedavi'} randevunuz ONAYLANMIŞTIR.${therapist_name ? ` (Terapistiniz: ${therapist_name})` : ''} Sağlıklı günler dileriz.`;
-    } else if (type === 'reminder') {
-      messageText = `Hatırlatma: Sn. ${patient_name}, ${clinicTitle} kliniğimizdeki seansınız bugün saat ${time}'dedir.${therapist_name ? ` (Terapist: ${therapist_name})` : ''} Lütfen 10 dk öncesinde hazır olunuz.`;
-    } else if (type === 'completed') {
-      messageText = `Sn. ${patient_name}, bugünkü seansınız tamamlandı. Ev egzersizlerinizi aksatmamanızı rica eder, sağlıklı günler dileriz. - ${clinicTitle}`;
-    } else {
-      messageText = `Sn. ${patient_name}, ${clinicTitle} kliniğinden randevu bilgilendirmesi: ${date} ${time}`;
-    }
+    const { renderMessage } = await import('./lib/messageUtils.mjs');
+    const messageText = renderMessage(type, {
+      ad: patient_name, tarih: date, saat: time, hizmet: treatment_name, personel: therapist_name, isletme: clinicConfig?.name
+    }, clinicSettings(clinicConfig).message_templates);
 
     // 2. Eğer WhatsApp Cloud API Key tanımlıysa doğrudan Meta Graph API'ye POST et
     if (clinicConfig?.auto_whatsapp_enabled && clinicConfig?.whatsapp_api_key && clinicConfig?.whatsapp_phone_id) {
@@ -989,7 +980,7 @@ app.get('/api/superadmin/stats', verifySuperAdmin, async (req, res) => {
       { data: payments },
       { data: demoRequests }
     ] = await Promise.all([
-      supabase.from('clinics').select('id, status, plan, created_at, working_schedule'),
+      supabase.from('clinics').select('id, status, plan, created_at, working_schedule, working_days'),
       supabase.from('staff').select('*', { count: 'exact', head: true }),
       supabase.from('patients').select('*', { count: 'exact', head: true }),
       supabase.from('sessions').select('*', { count: 'exact', head: true }),
@@ -1013,21 +1004,10 @@ app.get('/api/superadmin/stats', verifySuperAdmin, async (req, res) => {
     }, 0) || 0;
 
     // Sektör / Branş Dağılımı Hesaplama
-    const sectorBreakdown = {
-      fizyoterapi: 0,
-      diyetisyen: 0,
-      psikoloji: 0,
-      pilates: 0,
-      guzellik: 0,
-      dis: 0,
-      dil_konusma: 0,
-      berber: 0,
-      hali_saha: 0
-    };
+    const sectorBreakdown = Object.fromEntries(VALID_SECTORS.map((key) => [key, 0]));
 
     clinics?.forEach(c => {
-      const ws = c.working_schedule;
-      const sec = (ws && typeof ws === 'object' && ws.sector_type) ? ws.sector_type : 'fizyoterapi';
+      const sec = clinicSettings(c).sector_type || 'fizyoterapi';
       if (sectorBreakdown[sec] !== undefined) {
         sectorBreakdown[sec]++;
       } else {
@@ -1174,6 +1154,19 @@ const SECTOR_STAFF_TITLES = {
 
 const VALID_SECTORS = Object.keys(DEFAULT_SECTOR_SERVICES);
 
+const RESOURCE_SECTORS = { hali_saha: 'Saha 1 (Ana Saha)', kort: 'Kort 1' }; // takvimi kişi değil saha/kort olan sektörler
+const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
+// Ayarların tek okuma noktası (shared/sectorUtils.js getClinicSettings ile aynı kural:
+// işletmenin kaydettiği working_days önceliklidir; hasta listesi yalnızca working_schedule'da güncellenir).
+function clinicSettings(row) {
+  const schedule = isPlainObject(row?.working_schedule) ? row.working_schedule : {};
+  const days = isPlainObject(row?.working_days) ? row.working_days : {};
+  const merged = { ...(Array.isArray(row?.working_days) ? { active_days: row.working_days } : {}), ...schedule, ...days };
+  if (Array.isArray(schedule.tenant_patient_ids)) merged.tenant_patient_ids = schedule.tenant_patient_ids;
+  return merged;
+}
+
 async function seedSectorServicesForClinic(clinicId, sectorType, ownerStaffId = null) {
   const targetSector = DEFAULT_SECTOR_SERVICES[sectorType] ? sectorType : 'fizyoterapi';
   const services = DEFAULT_SECTOR_SERVICES[targetSector];
@@ -1201,10 +1194,8 @@ async function seedSectorServicesForClinic(clinicId, sectorType, ownerStaffId = 
 
   const insertedIds = (data || []).map(t => t.id);
   if (insertedIds.length > 0) {
-    const { data: cl } = await supabase.from('clinics').select('working_schedule').eq('id', clinicId).maybeSingle();
-    const ws = cl?.working_schedule && typeof cl.working_schedule === 'object' && !Array.isArray(cl.working_schedule)
-      ? cl.working_schedule
-      : {};
+    const { data: cl } = await supabase.from('clinics').select('working_schedule, working_days').eq('id', clinicId).maybeSingle();
+    const ws = clinicSettings(cl);
     const mergedIds = Array.from(new Set([...(Array.isArray(ws.tenant_treatment_ids) ? ws.tenant_treatment_ids : []), ...insertedIds]));
     const updatedWs = { ...ws, sector_type: targetSector, tenant_treatment_ids: mergedIds };
     await supabase.from('clinics').update({ working_schedule: updatedWs, working_days: updatedWs }).eq('id', clinicId);
@@ -1229,12 +1220,14 @@ app.post('/api/superadmin/clinics', verifySuperAdmin, async (req, res) => {
     district = 'Kadıköy',
     theme_color = '#059669',
     sector_type = 'fizyoterapi',
+    modules,
     seed_services = true
   } = req.body;
 
   if (!name || !owner_name || !email || !password) {
-    return res.status(400).json({ error: "Klinik adı, sahip adı, e-posta ve şifre zorunludur." });
+    return res.status(400).json({ error: "İşletme adı, yetkili adı, e-posta ve şifre zorunludur." });
   }
+  if (!VALID_SECTORS.includes(sector_type)) return res.status(400).json({ error: "Geçersiz sektör türü." });
   const newPwErr = auth.validatePassword(password);
   if (newPwErr) return res.status(400).json({ error: newPwErr });
   const { data: credClash } = await supabase.from('app_credentials').select('id').ilike('email', email.trim()).maybeSingle();
@@ -1248,8 +1241,15 @@ app.post('/api/superadmin/clinics', verifySuperAdmin, async (req, res) => {
   try {
     const working_schedule = {
       sector_type,
-      active_days: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum'],
-      session_locations: ['klinik', 'online']
+      active_days: sector_type === 'hali_saha' || sector_type === 'kort'
+        ? ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
+        : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
+      break_enabled: !RESOURCE_SECTORS[sector_type],
+      session_locations: ['klinik'],
+      // Yalnızca true/false değerler alınır; bilinmeyen anahtarları arayüz yok sayar
+      ...(isPlainObject(modules)
+        ? { modules: Object.fromEntries(Object.entries(modules).filter(([, on]) => typeof on === 'boolean')) }
+        : {})
     };
 
     const { data: clinic, error } = await supabase
@@ -1266,6 +1266,7 @@ app.post('/api/superadmin/clinics', verifySuperAdmin, async (req, res) => {
         city,
         district,
         theme_color,
+        working_days: working_schedule,
         working_schedule
       }])
       .select()
@@ -1286,7 +1287,7 @@ app.post('/api/superadmin/clinics', verifySuperAdmin, async (req, res) => {
     try {
       const { data: st } = await supabase.from('staff').insert([{
         clinic_id: clinic.id,
-        full_name: sector_type === 'hali_saha' ? 'Saha 1 (Ana Saha)' : owner_name,
+        full_name: RESOURCE_SECTORS[sector_type] || owner_name,
         role: 'admin',
         title: ownerTitle,
         color: theme_color,
@@ -1407,24 +1408,22 @@ app.put('/api/superadmin/clinics/:id/sector', verifySuperAdmin, async (req, res)
   try {
     const { data: currentClinic, error: fetchErr } = await supabase
       .from('clinics')
-      .select('working_schedule')
+      .select('working_schedule, working_days')
       .eq('id', req.params.id)
       .single();
 
     if (fetchErr) throw fetchErr;
 
-    const currentSchedule = currentClinic?.working_schedule && typeof currentClinic.working_schedule === 'object' && !Array.isArray(currentClinic.working_schedule)
-      ? currentClinic.working_schedule
-      : {};
-
-    const updatedSchedule = {
-      ...currentSchedule,
-      sector_type
-    };
+    const updatedSchedule = { ...clinicSettings(currentClinic), sector_type };
+    if (clinicSettings(currentClinic).sector_type !== sector_type) {
+      // Yeni sektörün kendi terimleri ve modül varsayılanları geçerli olsun
+      delete updatedSchedule.modules;
+      delete updatedSchedule.custom_terms;
+    }
 
     const { data, error } = await supabase
       .from('clinics')
-      .update({ working_schedule: updatedSchedule })
+      .update({ working_schedule: updatedSchedule, working_days: updatedSchedule })
       .eq('id', req.params.id)
       .select()
       .single();
@@ -1447,11 +1446,10 @@ app.post('/api/superadmin/clinics/:id/seed-services', verifySuperAdmin, async (r
     if (!targetSector) {
       const { data: clinic } = await supabase
         .from('clinics')
-        .select('working_schedule')
+        .select('working_schedule, working_days')
         .eq('id', clinicId)
         .single();
-      const ws = clinic?.working_schedule;
-      targetSector = (ws && typeof ws === 'object' && ws.sector_type) ? ws.sector_type : 'fizyoterapi';
+      targetSector = clinicSettings(clinic).sector_type || 'fizyoterapi';
     }
 
     const { data: staffList } = await supabase.from('staff').select('id').eq('clinic_id', clinicId).limit(1);
@@ -1542,8 +1540,12 @@ app.post('/api/superadmin/demo-requests/:id/convert', verifySuperAdmin, async (r
       else if (combined.includes('psikol')) chosenSector = 'psikoloji';
       else if (combined.includes('güzellik') || combined.includes('lazer') || combined.includes('estetik')) chosenSector = 'guzellik';
       else if (combined.includes('diş') || combined.includes('dental')) chosenSector = 'dis';
-      else if (combined.includes('dil') || combined.includes('konuşma')) chosenSector = 'dil_konusma';
-      else chosenSector = 'fizyoterapi';
+      else if (combined.includes('dil ') || combined.includes('konuşma')) chosenSector = 'dil_konusma';
+      else if (combined.includes('berber') || combined.includes('kuaför')) chosenSector = 'berber';
+      else if (combined.includes('halı saha') || combined.includes('futbol')) chosenSector = 'hali_saha';
+      else if (combined.includes('tenis') || combined.includes('padel') || combined.includes('squash')) chosenSector = 'kort';
+      else if (combined.includes('fizyo') || combined.includes('fizik tedavi')) chosenSector = 'fizyoterapi';
+      else chosenSector = 'genel';
     }
 
     const working_schedule = {
@@ -1566,6 +1568,7 @@ app.post('/api/superadmin/demo-requests/:id/convert', verifySuperAdmin, async (r
         city: demo.city || 'İstanbul',
         district: 'Merkez',
         theme_color: '#059669',
+        working_days: working_schedule,
         working_schedule
       }])
       .select()

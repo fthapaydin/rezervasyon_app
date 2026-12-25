@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { Phone, Calendar, Clock, Stethoscope, CheckCircle, ArrowLeft, Search } from 'lucide-react';
+import { Phone, Calendar, Clock, UserRound, CheckCircle, ArrowLeft, Search } from 'lucide-react';
 
 const HOURS = [
   '08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30',
@@ -198,7 +198,7 @@ export default function PatientPortal() {
             </form>
 
             <p className="text-center text-[11px] text-gray-400 mt-6">
-              Sisteme kayıtlı değilseniz lütfen kliniğimizi arayın.
+              Sisteme kayıtlı değilseniz işletmeyi arayın.
             </p>
           </div>
         )}
@@ -327,7 +327,7 @@ export default function PatientPortal() {
             </div>
             <h2 className="text-xl font-bold text-gray-800 mb-2">Talebiniz Alındı!</h2>
             <p className="text-[13px] text-gray-500 leading-relaxed mb-6">
-              Randevu talebiniz kliniğimize iletildi. Fizyoterapistiniz en kısa sürede
+              Randevu talebiniz iletildi. İşletme en kısa sürede
               talebinizi inceleyerek onaylayacak ve sizinle iletişime geçecektir.
             </p>
             <div className="bg-emerald-50 border border-emerald-100 rounded-xl px-4 py-3 text-[12px] text-emerald-700 mb-6">
@@ -348,7 +348,7 @@ export default function PatientPortal() {
         )}
 
         <p className="text-center text-[11px] text-gray-400 mt-6">
-          Fizyotim — Fizyoterapi Klinik Yönetim Sistemi
+          Fizyotim
         </p>
       </div>
     </div>

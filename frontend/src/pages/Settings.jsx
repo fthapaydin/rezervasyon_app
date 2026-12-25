@@ -10,7 +10,8 @@ import {
 import { useToast } from '../components/ui/Toast';
 import { ALL_DAYS, DAY_FULL_NAMES, TIME_OPTIONS, getClinicSchedule } from '../lib/scheduleUtils';
 import { getClinicLocations } from '../lib/sessionLocationUtils';
-import { SECTOR_LIST, SECTOR_PRESETS, getClinicSectorConfig, getClinicModules, MODULES } from '../lib/sectorUtils';
+import { SECTOR_LIST, SECTOR_PRESETS, getClinicSectorConfig, getClinicModules, getClinicSettings, MODULES } from '../lib/sectorUtils';
+import { MESSAGE_TYPES, MESSAGE_VARIABLES } from '../lib/messageUtils';
 
 const THEME_COLORS = [
   { name: 'Zümrüt Yeşili', hex: '#059669', bg: 'bg-emerald-600' },
@@ -70,6 +71,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
     const locs = getClinicLocations(clinic);
     return locs.map(l => l.label);
   });
+  const [messageTemplates, setMessageTemplates] = useState(() => getClinicSettings(clinic).message_templates || {});
   const [newLocationInput, setNewLocationInput] = useState('');
 
   const handleSelectSectorPreset = (newSectorKey) => {
@@ -110,7 +112,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         const { error } = await supabase.from('treatments').insert(toInsert);
         if (error) throw error;
         toast.success(
-          `${activePreset.shortLabel} branşı için ${toInsert.length} adet hazır hizmet şablonu eklendi!`,
+          `${activePreset.shortLabel} branşı için ${toInsert.length} hizmet eklendi.`,
           'Hizmetler Yüklendi'
         );
       }
@@ -170,7 +172,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
     setPassLoading(true);
     try {
       if (clinic?.is_demo_sandbox) {
-        toast.info('Canlı Demo modunda şifre değiştirilemez.', 'Demo Önizleme');
+        toast.info('Örnek panelde şifre değiştirilemez.');
         return;
       }
       // Şifre backend'de mevcut şifre doğrulanarak bcrypt ile güncellenir
@@ -260,17 +262,14 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
       const calculatedMinStart = activeStarts[0] || '08:00';
       const calculatedMaxEnd = activeEnds[activeEnds.length - 1] || '20:00';
 
-      const existingWd = (clinic?.working_days && typeof clinic.working_days === 'object' && !Array.isArray(clinic.working_days))
-        ? clinic.working_days
-        : {};
-
       const fullSchedule = {
-        ...existingWd,
+        ...getClinicSettings(clinic),
         ...schedule,
         active_days: activeDaysList,
         session_locations: sessionLocations,
         sector_type: sectorType,
         custom_terms: customTerms,
+        message_templates: messageTemplates,
         modules
       };
 
@@ -288,7 +287,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
       if (clinic?.is_demo_sandbox) {
         onClinicUpdated({ ...clinic, ...payload });
         setSavedSuccess(true);
-        toast.info('Canlı Demo görünümü güncellendi. Kalıcı ayarlar için 30 saniyede ücretsiz hesabınızı açabilirsiniz.', 'Demo Önizleme');
+        toast.info('Değişiklik örnek panelde uygulandı, kaydedilmedi.');
         setTimeout(() => setSavedSuccess(false), 3000);
         return;
       }
@@ -309,7 +308,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
       }
 
       setSavedSuccess(true);
-      toast.success('İşletme ayarları, branş şablonu ve mesai programı kaydedildi.', 'Ayarlar Güncellendi');
+      toast.success('Ayarlar kaydedildi.');
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (err) {
       toast.error(err.message || 'Ayarlar kaydedilirken hata oluştu.', 'Hata');
@@ -327,8 +326,8 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
             <SettingsIcon size={20} />
           </div>
           <div>
-            <h2 className="text-[16px] font-bold text-slate-900 leading-tight">{previewBusiness} Ayarları</h2>
-            <p className="text-[12px] text-slate-500">Branş şablonu, {previewBusiness.toLowerCase()} profili, mesai programı ve bildirim tercihleri</p>
+            <h2 className="text-[16px] font-bold text-slate-900 leading-tight">{previewBusiness} ayarları</h2>
+            <p className="text-[12px] text-slate-500">İş türü, bilgiler, çalışma saatleri ve mesajlar</p>
           </div>
         </div>
 
@@ -336,7 +335,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
           {savedSuccess && (
             <div className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold text-[12px] bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200 animate-in fade-in">
               <CheckCircle2 size={15} className="text-emerald-600" />
-              <span>Kaydedildi!</span>
+              <span>Kaydedildi</span>
             </div>
           )}
 
@@ -879,25 +878,25 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         </div>
       </div>
 
-      {/* 4. Seans Hizmet Yerleri (Lokasyonlar) */}
+      {/* 4. Hizmet yerleri */}
       <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-2xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
             <MapPin size={18} className="text-emerald-600" />
             <div>
-              <h3 className="text-[15px] font-bold text-gray-900">Seans Hizmet Yerleri (Lokasyonlar &amp; Odalar)</h3>
-              <p className="text-[12px] text-gray-400">Sunduğunuz seans yerlerini veya oda/kabin isimlerini belirleyin</p>
+              <h3 className="text-[15px] font-bold text-gray-900">Hizmet verilen yerler</h3>
+              <p className="text-[12px] text-gray-400">Birden fazla yer varsa müşteri randevu alırken seçer</p>
             </div>
           </div>
           <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
-            {sessionLocations.length} Hizmet Yeri Aktif
+            {sessionLocations.length} yer
           </span>
         </div>
 
         {/* Mevcut Lokasyonlar */}
         <div className="space-y-3">
           <label className="block text-[12px] font-bold text-slate-700">
-            Kayıtlı Hizmet Yerleri
+            Yerler
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
             {sessionLocations.map((loc) => (
@@ -922,12 +921,12 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         {/* Yeni Lokasyon Ekleme */}
         <div className="pt-3 border-t border-slate-100">
           <label className="block text-[12px] font-semibold text-slate-700 mb-1.5">
-            Yeni Hizmet Yeri / Oda Ekle
+            Yeni yer
           </label>
           <div className="flex gap-2 max-w-md">
             <input
               type="text"
-              placeholder="Örn: VIP Salonu, Pilates Odası, Online..."
+              placeholder="Örn: Üst kat, 2 numaralı oda"
               value={newLocationInput}
               onChange={(e) => setNewLocationInput(e.target.value)}
               onKeyDown={(e) => {
@@ -948,76 +947,32 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
             </button>
           </div>
           <p className="text-[11px] text-slate-400 mt-1.5">
-            Burada tanımladığınız seçenekler seans ekleme pencerelerinde ve online randevu takviminde listelenir.
+            Bu seçenekler randevu eklerken ve randevu sitesinde görünür.
           </p>
         </div>
       </div>
 
-      {/* 5. WhatsApp Mesaj Şablonları */}
+      {/* 5. Mesaj metinleri */}
       <div className="bg-white rounded-2xl border border-gray-200/80 p-6 shadow-2xs space-y-5">
-        <div className="flex items-center gap-2.5 pb-4 border-b border-gray-100">
-          <MessageSquare size={18} className="text-emerald-600" />
-          <div>
-            <h3 className="text-[15px] font-bold text-gray-900">WhatsApp Mesaj Şablonları</h3>
-            <p className="text-[12px] text-gray-400">{previewClient}larınıza otomatik veya tek tıkla giden mesaj metinlerini özelleştirin</p>
-          </div>
-        </div>
-
-        {/* Variables Info Bar */}
-        <div className="bg-emerald-50/70 border border-emerald-100 p-3.5 rounded-xl text-[12px] text-emerald-900">
-          <p className="font-bold mb-1.5 flex items-center gap-1.5">
-            <span>Kullanabileceğiniz Akıllı Değişkenler:</span>
+        <div className="pb-4 border-b border-gray-100">
+          <h3 className="text-[15px] font-bold text-gray-900">Mesaj metinleri</h3>
+          <p className="mt-0.5 text-[13px] text-gray-500">
+            Boş bıraktığınız mesajda hazır metin gider. Süslü parantezli yerler gönderirken doldurulur: {MESSAGE_VARIABLES.map((v) => `{${v}}`).join(', ')}
           </p>
-          <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
-            <span className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-semibold text-emerald-700">{'{hasta_adi}'}</span>
-            <span className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-semibold text-emerald-700">{'{tarih}'}</span>
-            <span className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-semibold text-emerald-700">{'{saat}'}</span>
-            <span className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-semibold text-emerald-700">{'{tedavi_adi}'}</span>
-            <span className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-semibold text-emerald-700">{'{fizyoterapist_adi}'}</span>
-            <span className="px-2 py-0.5 rounded-md bg-white border border-emerald-200 font-semibold text-emerald-700">{'{klinik_adi}'}</span>
-          </div>
         </div>
 
-        <div className="space-y-4">
-          <div>
-            <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
-              1. Randevu Onay Mesajı Şablonu
-            </label>
+        {MESSAGE_TYPES.map((m) => (
+          <label key={m.key} className="block">
+            <span className="block text-[13px] font-medium text-gray-700 mb-1.5">{m.label}</span>
             <textarea
-              rows={3}
-              placeholder="Sayın {hasta_adi}, {tarih} günü saat {saat}'deki {tedavi_adi} seansınız onaylanmıştır..."
-              value={formData.whatsapp_template_approved || ''}
-              onChange={(e) => setFormData({ ...formData, whatsapp_template_approved: e.target.value })}
-              className="w-full p-3 rounded-xl border border-gray-200 text-[13px] focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none"
+              rows={4}
+              placeholder={m.text}
+              value={messageTemplates[m.key] || ''}
+              onChange={(e) => setMessageTemplates((prev) => ({ ...prev, [m.key]: e.target.value }))}
+              className="input-field !h-auto py-2.5"
             />
-          </div>
-
-          <div>
-            <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
-              2. Seans Öncesi Hatırlatma Mesajı Şablonu
-            </label>
-            <textarea
-              rows={3}
-              placeholder="Sayın {hasta_adi}, bugünkü {saat} seansınıza 2 saat kalmıştır. Lütfen 10 dakika önce merkezemizde olunuz..."
-              value={formData.whatsapp_template_reminder || ''}
-              onChange={(e) => setFormData({ ...formData, whatsapp_template_reminder: e.target.value })}
-              className="w-full p-3 rounded-xl border border-gray-200 text-[13px] focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[12px] font-semibold text-gray-700 mb-1.5">
-              3. Seans Tamamlanma &amp; Teşekkür Mesajı Şablonu
-            </label>
-            <textarea
-              rows={3}
-              placeholder="Sayın {hasta_adi}, bugünkü {tedavi_adi} seansınız tamamlanmıştır. Sağlıklı günler dileriz..."
-              value={formData.whatsapp_template_completed || ''}
-              onChange={(e) => setFormData({ ...formData, whatsapp_template_completed: e.target.value })}
-              className="w-full p-3 rounded-xl border border-gray-200 text-[13px] focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none"
-            />
-          </div>
-        </div>
+          </label>
+        ))}
       </div>
 
       {/* 6. Otomatik WhatsApp API Entegrasyonu */}
@@ -1026,8 +981,8 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
           <div className="flex items-center gap-2.5">
             <MessageSquare size={18} className="text-emerald-600" />
             <div>
-              <h3 className="text-[15px] font-bold text-gray-900">Otomatik WhatsApp Business Cloud API</h3>
-              <p className="text-[12px] text-gray-400">Meta API kullanarak arka planda buton tıklamadan otomatik mesajlaşma</p>
+              <h3 className="text-[15px] font-bold text-gray-900">WhatsApp'tan otomatik gönderim</h3>
+              <p className="text-[12px] text-gray-400">Meta'dan aldığınız WhatsApp Business bilgileri gerekir</p>
             </div>
           </div>
 
@@ -1045,7 +1000,7 @@ export default function Settings({ clinic, onClinicUpdated, onOpenAnnouncements 
         {formData.auto_whatsapp_enabled ? (
           <div className="space-y-4 pt-2">
             <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-100 text-[12px] text-emerald-800 leading-relaxed">
-              <span className="font-bold">Otomatik Gönderim Aktif:</span> Randevu talebi onaylandığında veya seans tamamlandığında Meta WhatsApp Cloud API üzerinden arka planda otomatik mesaj gönderilir.
+              <span className="font-bold">Otomatik gönderim açık.</span> Randevu onaylandığında ve tamamlandığında mesaj kendiliğinden gider.
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -14,7 +14,7 @@ import { API_URL } from '../lib/api';
 import { getSessionLocation, cleanSessionNotes, encodeSessionNotes } from '../lib/sessionLocationUtils';
 import LocationSelector, { LocationBadge } from '../components/common/LocationSelector';
 import { 
-  getClinicSectorConfig, calculateBMI, buildDirectWhatsAppUrl, formatAppointmentWhatsAppText, isModuleEnabled 
+  getClinicSectorConfig, calculateBMI, buildDirectWhatsAppUrl, isModuleEnabled 
 } from '../lib/sectorUtils';
 import { createTenantPatient } from '../lib/tenantIsolation';
 
@@ -1359,7 +1359,7 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
                           <button
                             onClick={() => {
                               const patientSession = { ...s, patient };
-                              sendWhatsAppReminder(patientSession);
+                              sendWhatsAppReminder(patientSession, clinic);
                             }}
                             className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold transition-colors cursor-pointer"
                             title="WhatsApp ile hatırlat"

@@ -19,7 +19,7 @@ function getCurrentWeekMonday() {
 
 const SECTOR_DEMO_PROFILES = {
   fizyoterapi: {
-    clinicName: 'Örnek Yaşam Fizyoterapi & Pilates Merkezi',
+    clinicName: 'Örnek Fizyoterapi Merkezi',
     ownerName: 'Uzm. Fzt. Selin Kaya',
     staff: [
       { full_name: 'Uzm. Fzt. Selin Kaya', role: 'admin', title: 'Baş Fizyoterapist', color: '#059669' },
@@ -36,7 +36,7 @@ const SECTOR_DEMO_PROFILES = {
     ]
   },
   diyetisyen: {
-    clinicName: 'Örnek FitBalance Beslenme & Diyet Kliniği',
+    clinicName: 'Örnek Beslenme ve Diyet Ofisi',
     ownerName: 'Uzm. Dyt. Ceren Yıldırım',
     staff: [
       { full_name: 'Uzm. Dyt. Ceren Yıldırım', role: 'admin', title: 'Baş Diyetisyen', color: '#0d9488' },
@@ -52,7 +52,7 @@ const SECTOR_DEMO_PROFILES = {
     ]
   },
   pilates: {
-    clinicName: 'Örnek CoreStudio Reformer Pilates & Yoga',
+    clinicName: 'Örnek Pilates Stüdyosu',
     ownerName: 'Baş Eğitmen Ece Arıkan',
     staff: [
       { full_name: 'Ece Arıkan', role: 'admin', title: 'Baş Eğitmen (Reformer)', color: '#7c3aed' },
@@ -68,7 +68,7 @@ const SECTOR_DEMO_PROFILES = {
     ]
   },
   psikoloji: {
-    clinicName: 'Örnek Zihin Psikoloji & Aile Danışmanlık Merkezi',
+    clinicName: 'Örnek Psikoloji Merkezi',
     ownerName: 'Uzm. Kl. Psk. Deniz Erdem',
     staff: [
       { full_name: 'Uzm. Kl. Psk. Deniz Erdem', role: 'admin', title: 'Klinik Psikolog (BDT)', color: '#4f46e5' },
@@ -83,7 +83,7 @@ const SECTOR_DEMO_PROFILES = {
     ]
   },
   berber: {
-    clinicName: 'Örnek Gentleman’s Cut Barber & Kuaför Salonu',
+    clinicName: 'Örnek Erkek Kuaförü',
     ownerName: 'Usta Kerem Yılmaz',
     staff: [
       { full_name: 'Kerem Usta (Koltuk 1)', role: 'admin', title: 'Salon Sahibi / Baş Usta', color: '#0f172a' },
@@ -98,8 +98,40 @@ const SECTOR_DEMO_PROFILES = {
       { full_name: 'Mert Can Kaya', phone: '05059102233', age: 22, gender: 'Erkek', complaint: 'Anatomik Saç Kesimi (Yanlar 0.5)', total_sessions: 6 }
     ]
   },
+  kort: {
+    clinicName: 'Örnek Merkez Tenis Kulübü',
+    ownerName: 'Deniz Kaya',
+    staff: [
+      { full_name: 'Kort 1 (Toprak)', role: 'admin', title: 'Açık kort', color: '#b7793f' },
+      { full_name: 'Kort 2 (Sert zemin)', role: 'therapist', title: 'Kapalı kort', color: '#4b7a9c' },
+      { full_name: 'Padel kortu', role: 'therapist', title: 'Kapalı kort', color: '#386e5e' }
+    ],
+    clients: [
+      { full_name: 'Can Erdem', phone: '05324101122', age: 34, gender: 'Erkek', complaint: 'Tekler', total_sessions: 4 },
+      { full_name: 'Ebru Sezer', phone: '05335123344', age: 41, gender: 'Kadın', complaint: 'Özel ders', total_sessions: 8 },
+      { full_name: 'Mert Aksoy', phone: '05446205566', age: 28, gender: 'Erkek', complaint: 'Çiftler', total_sessions: 4 },
+      { full_name: 'Pelin Uçar', phone: '05357807788', age: 23, gender: 'Kadın', complaint: 'Grup dersi', total_sessions: 8 },
+      { full_name: 'Serkan Bulut', phone: '05059102233', age: 46, gender: 'Erkek', complaint: 'Raket kiralama', total_sessions: 1 }
+    ]
+  },
+  genel: {
+    clinicName: 'Örnek İşletme',
+    ownerName: 'Ayşe Demir',
+    staff: [
+      { full_name: 'Ayşe Demir', role: 'admin', title: 'İşletme sahibi', color: '#386e5e' },
+      { full_name: 'Murat Kaya', role: 'therapist', title: 'Personel', color: '#4b7a9c' },
+      { full_name: 'Zeynep Ak', role: 'therapist', title: 'Personel', color: '#b7793f' }
+    ],
+    clients: [
+      { full_name: 'Ahmet Yılmaz', phone: '05324101122', age: 42, gender: 'Erkek', complaint: 'İlk randevu', total_sessions: 1 },
+      { full_name: 'Sevgi Karaca', phone: '05335123344', age: 29, gender: 'Kadın', complaint: 'Tekrar eden müşteri', total_sessions: 4 },
+      { full_name: 'Onur Özkan', phone: '05446205566', age: 35, gender: 'Erkek', complaint: 'Tekrar eden müşteri', total_sessions: 4 },
+      { full_name: 'Filiz Demirci', phone: '05357807788', age: 51, gender: 'Kadın', complaint: 'İlk randevu', total_sessions: 1 },
+      { full_name: 'Caner Aydın', phone: '05059102233', age: 38, gender: 'Erkek', complaint: 'Acil', total_sessions: 1 }
+    ]
+  },
   hali_saha: {
-    clinicName: 'Örnek Arena Spor & Halı Saha Tesisleri',
+    clinicName: 'Örnek Halı Saha',
     ownerName: 'Tesis Müdürü Kemal Arslan',
     staff: [
       { full_name: 'Saha 1 (Kapalı FIFA Çim)', role: 'admin', title: '7x7 Kapalı Arena', color: '#16a34a' },
@@ -211,7 +243,7 @@ export function buildSectorDemoDataset(sectorKey = 'fizyoterapi') {
       address: 'Merkez Mah. Atatürk Cad. No:12',
       complaint: cl.complaint,
       total_sessions: cl.total_sessions || 8,
-      notes: `Düzenli takip programı planlandı.${clinicalBlock}`,
+      notes: clinicalBlock.trim(),
       created_at: new Date(Date.now() - (idx + 2) * 86400000).toISOString()
     };
   });
@@ -269,7 +301,7 @@ export function buildSectorDemoDataset(sectorKey = 'fizyoterapi') {
       session_date: dateStr,
       session_time: `${slot.time}:00`,
       status: isPastOrEarlier ? 'tamamlandi' : 'bekliyor',
-      notes: `[LOC:${slot.loc}] Paket takibi (${(idx % 4) + 1}/${pat.total_sessions})`,
+      notes: `[LOC:${slot.loc}]`,
       duration_minutes: tr.duration_minutes,
       patient: { id: pat.id, full_name: pat.full_name, phone: pat.phone, total_sessions: pat.total_sessions },
       treatment: { name: tr.name, price: tr.price },
@@ -311,7 +343,7 @@ export function buildSectorDemoDataset(sectorKey = 'fizyoterapi') {
       requested_date: tomorrowStr,
       requested_time: isPitch ? '21:00' : '16:00',
       status: 'bekliyor',
-      notes: 'Online randevu portalından talep oluşturuldu.',
+      notes: 'Randevu sayfasından geldi.',
       created_at: new Date().toISOString(),
       patient: { id: patients[0].id, full_name: patients[0].full_name, phone: patients[0].phone },
       treatment: { name: treatments[0].name, price: treatments[0].price },
@@ -325,7 +357,7 @@ export function buildSectorDemoDataset(sectorKey = 'fizyoterapi') {
       requested_date: tomorrowStr,
       requested_time: isPitch ? '22:00' : '17:00',
       status: 'bekliyor',
-      notes: 'Müsaitlik durumuna göre onay rica ederim.',
+      notes: 'Yarım saat gecikebilirim.',
       created_at: new Date(Date.now() - 1800000).toISOString(),
       patient: { id: patients[1].id, full_name: patients[1].full_name, phone: patients[1].phone },
       treatment: { name: treatments[1 % treatments.length].name, price: treatments[1 % treatments.length].price },

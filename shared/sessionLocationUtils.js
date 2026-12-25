@@ -1,3 +1,5 @@
+import { getClinicSectorConfig, getClinicSettings } from './sectorUtils.js';
+
 // --- Seans Hizmet Yeri / Lokasyon Yardımcı Modülü ---
 
 export const DEFAULT_SESSION_LOCATIONS = [
@@ -6,35 +8,48 @@ export const DEFAULT_SESSION_LOCATIONS = [
     label: 'Yerinde', 
     badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
     dotColor: '#059669',
-    description: 'Klinik merkezimizde seans'
+    description: 'İşletmede'
   },
   { 
     id: 'evde', 
     label: 'Evde', 
     badgeClass: 'bg-amber-100 text-amber-900 border-amber-300 font-bold',
     dotColor: '#d97706',
-    description: 'Hasta ikametgahında yerinde seans'
+    description: 'Müşterinin adresinde'
   },
   { 
     id: 'uzaktan', 
     label: 'Uzaktan', 
     badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-300 font-bold',
     dotColor: '#4f46e5',
-    description: 'Görüntülü görüşme veya online seans'
+    description: 'Görüntülü görüşme'
   }
 ];
 
 export const SESSION_LOCATIONS = DEFAULT_SESSION_LOCATIONS;
+
+// Ayar yapılmamışsa ev ziyareti / görüntülü görüşme yalnızca bunun olağan olduğu iş türlerinde sunulur
+const REMOTE_SECTORS = ['fizyoterapi', 'diyetisyen', 'psikoloji', 'dil_konusma'];
+
+// Kayıtlarda aynı yer farklı adlarla geçebiliyor ('online', 'klinikte'…)
+const LOCATION_ALIASES = {
+  klinik: 'klinik', klinikte: 'klinik', yerinde: 'klinik', clinic: 'klinik',
+  evde: 'evde', ev: 'evde', home: 'evde',
+  uzaktan: 'uzaktan', online: 'uzaktan', remote: 'uzaktan'
+};
+const defaultLocation = (name) => DEFAULT_SESSION_LOCATIONS.find((l) => l.id === LOCATION_ALIASES[String(name).trim().toLowerCase()]);
 
 /**
  * Kliniğe ait kayıtlı hizmet yerlerini döner.
  * Klinik ayarlarından özelleştirilmişse onu, yoksa varsayılanları döner.
  */
 export function getClinicLocations(clinic) {
-  const custom = clinic?.working_days?.session_locations || clinic?.session_locations;
+  const custom = getClinicSettings(clinic).session_locations || clinic?.session_locations;
   if (Array.isArray(custom) && custom.length > 0) {
     return custom.map(item => {
       if (typeof item === 'string') {
+        const known = defaultLocation(item);
+        if (known) return known;
         const cleanName = item.trim();
         const id = cleanName.toLowerCase().replace(/[^a-z0-9ğüşıöç]/gi, '-');
         return {
@@ -52,7 +67,9 @@ export function getClinicLocations(clinic) {
       };
     });
   }
-  return DEFAULT_SESSION_LOCATIONS;
+  return REMOTE_SECTORS.includes(getClinicSectorConfig(clinic).sectorKey)
+    ? DEFAULT_SESSION_LOCATIONS
+    : DEFAULT_SESSION_LOCATIONS.slice(0, 1);
 }
 
 const LOCATION_REGEX = /\[(?:Yer|Konum):\s*([^\]]+)\]/gi;
@@ -125,6 +142,6 @@ export function getSessionLocationMeta(locId, clinic = null) {
     label: locId || 'Yerinde',
     badgeClass: 'bg-slate-100 text-slate-800 border-slate-300 font-semibold',
     dotColor: '#475569',
-    description: locId || 'Klinik Seansı'
+    description: locId || 'Yerinde'
   };
 }

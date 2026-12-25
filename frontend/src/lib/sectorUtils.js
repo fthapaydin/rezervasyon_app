@@ -57,14 +57,10 @@ export const SECTOR_PRESETS = {
       { name: 'Kuru İğneleme & Miyofasiyal Terapi', price: 1000, duration_minutes: 45 }
     ],
     marketing: {
-      heroBadge: 'Fizyoterapi Klinikleri & Rehabilitasyon Merkezleri İçin',
-      heroTitle: 'Fizyoterapi Kliniğinizi Tek Ekrandan Yönetin',
-      heroHighlight: 'Sıfır Karmaşa, Maksimum Verim',
-      heroDesc: 'Hastalarınız canlı takvimden 7/24 randevu talebi oluştursun, paket seanslar ve FIFO tahsilatlar otomatik takip edilsin, kurumsal PDF raporlar ve WhatsApp bildirimleri tek tıkla gönderilsin.',
-      portalHeadline: 'Doğru Fizyoterapisti Bulun, Dakikalar İçinde Randevu Alın',
-      portalSub: 'Şehrinizdeki uzman fizyoterapistleri keşfedin, müsait seans saatlerini canlı görün ve online randevunuzu planlayın.',
-      demoRolePlaceholder: 'Örn: Fzt. Fatih Apaydın',
-      demoBusinessPlaceholder: 'Örn: Yaşam Fizyoterapi Merkezi'
+      heroTitle: 'Fizyoterapi kliniğinizin randevu defteri',
+      heroDesc: 'Seansları, paketlerden kalan hakları ve ödemeleri aynı yerden takip edin. Hastalarınız boş saatleri görüp randevu istesin.',
+      demoRolePlaceholder: 'Örn: Fzt. Deniz Aydın',
+      demoBusinessPlaceholder: 'Örn: Yaşam Fizyoterapi'
     }
   },
 
@@ -117,14 +113,10 @@ export const SECTOR_PRESETS = {
       { name: 'Sporcu Beslenmesi Programı', price: 1300, duration_minutes: 60 }
     ],
     marketing: {
-      heroBadge: 'Diyetisyenler & Beslenme Danışmanlığı Merkezleri İçin',
-      heroTitle: 'Beslenme & Diyet Ofisinizi Dijitalleştirin',
-      heroHighlight: 'Danışan Takibi Artık Çok Kolay',
-      heroDesc: 'Danışanlarınız müsait saatlerinize 7/24 online randevu alsın, haftalık kontrol paketleri, yüz yüze/online görüşmeler ve ödemeler tek ekrandan otomatik takip edilsin.',
-      portalHeadline: 'Uzman Diyetisyeninizi Bulun, Sağlıklı Yaşama Adım Atın',
-      portalSub: 'Şehrinizdeki ve online hizmet veren diyetisyenleri inceleyin, canlı takvimden ilk seansınızı hemen ayırtın.',
+      heroTitle: 'Danışanlarınız, görüşmeleriniz, tek defter',
+      heroDesc: 'Kontrol görüşmelerini ve ölçümleri danışan kartında tutun. Yüz yüze ve online görüşmeler aynı takvimde dursun.',
       demoRolePlaceholder: 'Örn: Dyt. Ceren Kaya',
-      demoBusinessPlaceholder: 'Örn: Fit Yaşam Beslenme Kliniği'
+      demoBusinessPlaceholder: 'Örn: Kaya Beslenme Danışmanlığı'
     }
   },
 
@@ -175,14 +167,10 @@ export const SECTOR_PRESETS = {
       { name: 'EMDR Terapi Seansı', price: 1600, duration_minutes: 60 }
     ],
     marketing: {
-      heroBadge: 'Psikologlar & Terapi Merkezleri İçin',
-      heroTitle: 'Psikolojik Danışmanlık Merkezinizi Kolayca Yönetin',
-      heroHighlight: 'Gizlilik ve KVKK Güvencesi',
-      heroDesc: 'Danışanlarınız bekleme odasında beklemeden online randevu alsın, seans blokları çakışmasın, SMS/WhatsApp ile nazik onay bildirimleri gönderilsin.',
-      portalHeadline: 'Uzman Psikoloğunuzla Seansınızı Hemen Planlayın',
-      portalSub: 'Alanında uzman klinik psikologları görüntüleyin, yüz yüze veya online terapi seansınızı güvenle oluşturun.',
+      heroTitle: 'Seans takviminiz düzenli, notlarınız elinizin altında',
+      heroDesc: 'Danışanlarınız uygun saati kendisi seçsin, siz onaylayın. Seanslar çakışmasın, aradaki molalar korunsun.',
       demoRolePlaceholder: 'Örn: Psk. Selin Eren',
-      demoBusinessPlaceholder: 'Örn: Denge Psikolojik Danışmanlık'
+      demoBusinessPlaceholder: 'Örn: Denge Psikoloji'
     }
   },
 
@@ -233,14 +221,10 @@ export const SECTOR_PRESETS = {
       { name: 'Hamile (Prenatal) Pilatesi', price: 950, duration_minutes: 50 }
     ],
     marketing: {
-      heroBadge: 'Pilates, Reformer & Yoga Stüdyoları İçin',
-      heroTitle: 'Stüdyonuzun Ders ve Üye Paketlerini Kolayca Yönetin',
-      heroHighlight: 'Ders Kopyalama ve Devamsızlık Takibi',
-      heroDesc: 'Üyeleriniz reformer saatlerini canlı görsün, tükenen paket seansları otomatik uyarsın ve eğitmenlerinizin ders programı asla çakışmasın.',
-      portalHeadline: 'Reformer Pilates & Yoga Dersinizi Online Ayırtın',
-      portalSub: 'En iyi stüdyoları ve eğitmenleri keşfedin, size uygun ders saatine hemen rezervasyon yapın.',
-      demoRolePlaceholder: 'Örn: Eğt. Burcu Demir',
-      demoBusinessPlaceholder: 'Örn: Pure Form Reformer Pilates'
+      heroTitle: 'Ders saatleri ve üye paketleri aynı takvimde',
+      heroDesc: 'Kimin kaç dersi kaldığını tek bakışta görün. Üyeleriniz boş saatlere kendileri yazılsın.',
+      demoRolePlaceholder: 'Örn: Burcu Demir',
+      demoBusinessPlaceholder: 'Örn: Demir Pilates Stüdyosu'
     }
   },
 
@@ -291,14 +275,10 @@ export const SECTOR_PRESETS = {
       { name: 'Dermapen & Kolajen Bakımı', price: 1400, duration_minutes: 50 }
     ],
     marketing: {
-      heroBadge: 'Güzellik Salonları & Estetik Merkezleri İçin',
-      heroTitle: 'Güzellik Merkezinizde Randevu Karmaşasına Son',
-      heroHighlight: 'Cihaz, Oda ve Seans Yönetimi',
-      heroDesc: 'Danışanlarınız müsait seansları online görsün, çoklu seans paketleri ve bakiyeler şeffafça takip edilsin, randevu hatırlatmaları otomatik iletilsin.',
-      portalHeadline: 'Bakım ve Güzellik Seansınız İçin Randevu Alın',
-      portalSub: 'Güzellik merkezlerini ve uzman estetisyenleri keşfedin, istediğiniz bakım için hemen yerinizi ayırtın.',
-      demoRolePlaceholder: 'Örn: Uzm. Gamze Tekin',
-      demoBusinessPlaceholder: 'Örn: Işıltı Estetik & Güzellik'
+      heroTitle: 'Salonunuzun randevuları karışmasın',
+      heroDesc: 'Oda, cihaz ve uzman saatlerini tek takvimde görün. Çok seanslı bakımlarda kalan hakkı ve bakiyeyi takip edin.',
+      demoRolePlaceholder: 'Örn: Gamze Tekin',
+      demoBusinessPlaceholder: 'Örn: Işıltı Güzellik'
     }
   },
 
@@ -348,12 +328,8 @@ export const SECTOR_PRESETS = {
       { name: 'Kompozit Dolgu Tedavisi', price: 1500, duration_minutes: 45 }
     ],
     marketing: {
-      heroBadge: 'Diş Hekimleri & Ağız Sağlığı Poliklinikleri İçin',
-      heroTitle: 'Diş Kliniğinizi Dijital Çağa Taşıyın',
-      heroHighlight: 'Ünite ve Hekim Bazlı Randevu',
-      heroDesc: 'Hastalarınız hekiminizin müsait saatlerine anında randevu alsın, koltuk süreleri verimli yönetilsin ve SMS hatırlatmalarıyla randevu kaçırma sıfırlansın.',
-      portalHeadline: 'Diş Hekiminizden Sıra Beklemeden Canlı Randevu Alın',
-      portalSub: 'Şehrinizdeki diş hekimlerini listeleyin, tedavi için müsait saatleri canlı görerek randevunuzu ayırtın.',
+      heroTitle: 'Hekim hekim, saat saat randevu takvimi',
+      heroDesc: 'Hastalarınız hekimin boş saatlerini görüp randevu istesin. Tedavi ve ödeme geçmişi hasta kartında dursun.',
       demoRolePlaceholder: 'Örn: Dt. Emre Koç',
       demoBusinessPlaceholder: 'Örn: İnci Ağız ve Diş Sağlığı'
     }
@@ -403,14 +379,10 @@ export const SECTOR_PRESETS = {
       { name: 'Ergoterapi & Duyu Bütünleme Seansı', price: 1300, duration_minutes: 50 }
     ],
     marketing: {
-      heroBadge: 'Dil ve Konuşma Terapistleri & Ergoterapi Merkezleri İçin',
-      heroTitle: 'Dil, Konuşma & Ergoterapi Merkezleri İçin Akıllı Yönetim',
-      heroHighlight: 'Haftalık Seans & Paket Takibi',
-      heroDesc: 'Her hafta düzenli gelen danışanlarınızın seanslarını tek tıkla kopyalayın, kalan paket haklarını otomatik takip edin ve velilere kurumsal PDF gelişim/seans dökümü paylaşın.',
-      portalHeadline: 'Dil, Konuşma & Ergoterapi Randevunuzu Online Planlayın',
-      portalSub: 'Uzman terapistlerimizin müsait seans saatlerini canlı görün ve randevu talebinizi hemen oluşturun.',
+      heroTitle: 'Her hafta gelen danışanlar için düzenli bir takvim',
+      heroDesc: 'Tekrarlayan seansları bir kez girin, kalan hakları takip edin. Ailelere seans dökümünü PDF olarak verin.',
       demoRolePlaceholder: 'Örn: Dkt. Zeynep Yıldız',
-      demoBusinessPlaceholder: 'Örn: Söz & Duyu Terapi Merkezi'
+      demoBusinessPlaceholder: 'Örn: Söz Terapi Merkezi'
     }
   },
 
@@ -467,14 +439,10 @@ export const SECTOR_PRESETS = {
       { name: 'VIP Damat Paketi (Komple Bakım)', price: 2500, duration_minutes: 90 }
     ],
     marketing: {
-      heroBadge: 'Berberler, Erkek & Kadın Kuaför Salonları İçin',
-      heroTitle: 'Salonunuzda Sıra Beklemeye ve Telefon Trafiğine Son',
-      heroHighlight: 'Koltuk Bazlı Akıllı Randevu',
-      heroDesc: 'Müşterileriniz makas başındayken sizi aramak yerine 7/24 boş koltuk ve usta saatlerini görüp randevu alsın; kasa, veresiye ve paketler tek ekranda tutulsun.',
-      portalHeadline: 'Ustanızı Seçin, Sıra Beklemeden Koltuğunuzu Ayırtın',
-      portalSub: 'Şehrinizdeki berber ve kuaför salonlarının müsait saatlerini canlı görün, 30 saniyede randevu alın.',
-      demoRolePlaceholder: 'Örn: Usta Kerem Yılmaz',
-      demoBusinessPlaceholder: 'Örn: Gentleman’s Cut Barber Club'
+      heroTitle: 'Telefon çalmadan dolan randevu defteri',
+      heroDesc: 'Müşteriniz ustasını ve boş saati seçsin, siz işinize bakın. Kasa ve alacaklar da aynı yerde.',
+      demoRolePlaceholder: 'Örn: Kerem Yılmaz',
+      demoBusinessPlaceholder: 'Örn: Yılmaz Erkek Kuaförü'
     }
   },
 
@@ -531,14 +499,10 @@ export const SECTOR_PRESETS = {
       { name: 'Kurumsal Turnuva & Hakemli Maç', price: 3500, duration_minutes: 60 }
     ],
     marketing: {
-      heroBadge: 'Halı Sahalar, Tenis Kortları & Spor Tesisleri İçin',
-      heroTitle: 'Halı Saha Boş Saatlerini ve Abone Takımları Tek Ekrandan Yönetin',
-      heroHighlight: 'Çift Rezervasyona ve Boş Sahaya Son',
-      heroDesc: 'Oyuncular 21:00-22:00 boş mu diye sürekli telefon açmasın! Canlı saha takviminden boş saatleri görüp rezervasyon talebi göndersin, abone takımlar her haftaya tek tıkla kopyalansın.',
-      portalHeadline: 'Boş Saha Saatlerini Canlı Görün, Maçınızı Hemen Ayırtın',
-      portalSub: 'Şehrinizdeki halı sahaların açık/kapalı saha doluluk durumunu anlık inceleyin ve takımınızın saatini kilitleyin.',
-      demoRolePlaceholder: 'Örn: Tesis Müdürü Kemal Arslan',
-      demoBusinessPlaceholder: 'Örn: Arena Halı Saha & Spor Tesisleri'
+      heroTitle: 'Saha dolu mu? Takvim söylesin',
+      heroDesc: 'Takımlar boş saatleri görüp rezervasyon istesin. Abone maçları, kapora ve kalan ödemeler tek yerde dursun.',
+      demoRolePlaceholder: 'Örn: Kemal Arslan',
+      demoBusinessPlaceholder: 'Örn: Arena Halı Saha'
     }
   },
 
@@ -584,12 +548,8 @@ export const SECTOR_PRESETS = {
       { name: 'Grup Dersi (90 dk)', price: 700, duration_minutes: 90 }
     ],
     marketing: {
-      heroBadge: 'Tenis, Padel ve Squash Kortları İçin',
-      heroTitle: 'Kort Takviminizi Tek Ekrandan Yönetin',
-      heroHighlight: 'Çakışma Yok, Boş Saat Yok',
-      heroDesc: 'Üyeleriniz boş kort saatlerini görüp rezervasyon yapsın; dersler, abonelikler ve tahsilatlar tek yerde tutulsun.',
-      portalHeadline: 'Boş Kort Saatlerini Görün, Hemen Rezervasyon Yapın',
-      portalSub: 'Kortların doluluk durumunu canlı inceleyin ve saatinizi ayırtın.',
+      heroTitle: 'Kortların doluluğu tek takvimde',
+      heroDesc: 'Üyeleriniz boş kort saatini görüp yer ayırtsın. Dersler, abonelikler ve ödemeler aynı yerde dursun.',
       demoRolePlaceholder: 'Örn: Tesis Müdürü Deniz Kaya',
       demoBusinessPlaceholder: 'Örn: Merkez Tenis Kulübü'
     }
@@ -635,12 +595,8 @@ export const SECTOR_PRESETS = {
       { name: 'Ön Görüşme (15 dk)', price: 0, duration_minutes: 15 }
     ],
     marketing: {
-      heroBadge: 'Randevuyla Çalışan Her İşletme İçin',
-      heroTitle: 'Randevularınızı Tek Ekrandan Yönetin',
-      heroHighlight: 'Telefon Trafiği Olmadan',
-      heroDesc: 'Müşterileriniz boş saatleri görüp randevu alsın; takvim, müşteri kayıtları ve tahsilatlar tek yerde dursun.',
-      portalHeadline: 'Boş Saatleri Görün, Randevunuzu Alın',
-      portalSub: 'İşletmenin müsait saatlerini canlı inceleyin ve size uygun saati seçin.',
+      heroTitle: 'Randevu defterinizin yerini alır',
+      heroDesc: 'Müşterileriniz boş saatleri görüp randevu ister, siz onaylarsınız. Takvim, müşteri kayıtları ve ödemeler tek yerde durur.',
       demoRolePlaceholder: 'Örn: Ayşe Demir',
       demoBusinessPlaceholder: 'Örn: Demir Danışmanlık'
     }
@@ -664,6 +620,23 @@ export const MODULES = [
   { key: 'reminders', label: 'WhatsApp hatırlatma', description: 'Randevu öncesi tek tıkla WhatsApp mesajı.', tabs: [] }
 ];
 
+const plainObject = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+
+/**
+ * İşletme ayarlarının tek okuma noktası.
+ * Ayarlar iki kolona dağılmış durumda: Ayarlar ekranı working_days'e yazar, kayıt ve süper admin
+ * working_schedule'ı da doldurur. Aynı anahtar ikisinde de varsa işletmenin son kaydettiği
+ * working_days geçerlidir. Kolonları doğrudan okumayın, bunu kullanın.
+ */
+export function getClinicSettings(clinic) {
+  const days = clinic?.working_days;
+  return {
+    ...(Array.isArray(days) ? { active_days: days } : {}),
+    ...plainObject(clinic?.working_schedule),
+    ...plainObject(days)
+  };
+}
+
 const ALL_ON = Object.fromEntries(MODULES.map((m) => [m.key, true]));
 
 export const SECTOR_MODULE_DEFAULTS = {
@@ -676,9 +649,9 @@ export const SECTOR_MODULE_DEFAULTS = {
 export const CORE_TABS = ['dashboard', 'sessions', 'patients', 'treatments', 'staff', 'settings'];
 
 export function getClinicModules(clinic) {
-  const wd = clinic?.working_schedule || clinic?.working_days;
-  const sectorKey = (wd && typeof wd === 'object' && SECTOR_PRESETS[wd.sector_type]) ? wd.sector_type : 'fizyoterapi';
-  const overrides = (wd && typeof wd === 'object' && wd.modules && typeof wd.modules === 'object') ? wd.modules : {};
+  const settings = getClinicSettings(clinic);
+  const sectorKey = SECTOR_PRESETS[settings.sector_type] ? settings.sector_type : 'fizyoterapi';
+  const overrides = plainObject(settings.modules) || {};
   const result = { ...ALL_ON, ...(SECTOR_MODULE_DEFAULTS[sectorKey] || {}) };
   for (const key of Object.keys(ALL_ON)) {
     if (typeof overrides[key] === 'boolean') result[key] = overrides[key];
@@ -741,40 +714,13 @@ export function buildDirectWhatsAppUrl(rawPhone, messageText) {
 }
 
 /**
- * Sektöre uyumlu kurumsal WhatsApp randevu bildirim metni üretir
- */
-export function formatAppointmentWhatsAppText({
-  clinicName = 'Merkezimiz',
-  clientName = 'Değerli Danışanımız',
-  date = '',
-  time = '',
-  staffName = '',
-  serviceName = '',
-  sectorConfig = null
-}) {
-  const staffTitle = sectorConfig?.staffSingular || 'Uzmanımız';
-  const serviceTitle = sectorConfig?.serviceSingular || 'Randevu';
-
-  let text = `Sayın ${clientName},\n\n`;
-  text += `${clinicName} bünyesindeki randevunuz onaylanmıştır.\n\n`;
-  if (date) text += `Tarih: ${date}\n`;
-  if (time) text += `Saat: ${time}\n`;
-  if (serviceName) text += `${serviceTitle}: ${serviceName}\n`;
-  if (staffName) text += `${staffTitle}: ${staffName}\n`;
-  text += `\nRandevunuza vaktinde gelmenizi rica eder, sağlıklı günler dileriz.\n`;
-  text += `— ${clinicName}`;
-
-  return text;
-}
-
-/**
  * URL'den (?sektor=diyetisyen vb.) veya localStorage'dan aktif pazarlama/demo sektörünü okur
  */
 export function getMarketingSectorKey() {
   const defaultEnvSector = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEFAULT_SECTOR)
     ? String(import.meta.env.VITE_DEFAULT_SECTOR).toLowerCase()
-    : 'fizyoterapi';
-  const fallbackSector = SECTOR_PRESETS[defaultEnvSector] ? defaultEnvSector : 'fizyoterapi';
+    : 'genel';
+  const fallbackSector = SECTOR_PRESETS[defaultEnvSector] ? defaultEnvSector : 'genel';
 
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search);
@@ -794,16 +740,12 @@ export function getMarketingSectorKey() {
 }
 
 export function setMarketingSectorKey(sectorKey) {
-  const validKey = SECTOR_PRESETS[sectorKey] ? sectorKey : 'fizyoterapi';
+  const validKey = SECTOR_PRESETS[sectorKey] ? sectorKey : 'genel';
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem('fizyo_marketing_sector', validKey);
       const url = new URL(window.location.href);
-      if (validKey === 'fizyoterapi') {
-        url.searchParams.delete('sektor');
-      } else {
-        url.searchParams.set('sektor', validKey);
-      }
+      url.searchParams.set('sektor', validKey);
       window.history.replaceState({}, '', url.toString());
     } catch {}
   }
@@ -815,7 +757,7 @@ export function setMarketingSectorKey(sectorKey) {
  * tüm dinamik terim ve şablon yapılandırmasını döndürür.
  */
 export function getClinicSectorConfig(clinic) {
-  const wd = clinic?.working_schedule || clinic?.working_days;
+  const wd = getClinicSettings(clinic);
   let sectorKey = 'fizyoterapi';
   let customTerms = {};
 

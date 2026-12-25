@@ -6,7 +6,7 @@ import {
 } from 'recharts';
 import { 
   Wallet, Users, CalendarDays, Activity, ArrowUpRight, ArrowDownRight, 
-  TrendingUp, Stethoscope, Award, FileSpreadsheet, CheckCircle2, 
+  TrendingUp, UserRound, Award, FileSpreadsheet, CheckCircle2, 
   Clock, AlertTriangle, Filter, Search, UserCheck, Layers,
   ChevronRight
 } from 'lucide-react';
@@ -472,7 +472,7 @@ export default function Reports({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Stethoscope size={14} />
+              <UserRound size={14} />
               Ekip
             </button>
           </div>
@@ -751,7 +751,7 @@ export default function Reports({
           <div>
             <div className="flex items-center justify-between mb-3.5">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Stethoscope size={16} className="text-blue-600" />
+                <UserRound size={16} className="text-blue-600" />
                 {sector.staffPlural}
               </h3>
               <span className="text-xs text-slate-500 font-medium">{staffAnalysis.length} kişi</span>

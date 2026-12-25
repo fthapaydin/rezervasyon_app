@@ -31,7 +31,10 @@ import OfflineBanner from './components/common/OfflineBanner';
 import { API_URL } from './lib/api';
 import { clearSession, hasValidToken, refreshSession, setSessionExpiredHandler } from './lib/session';
 import { getTabMeta } from './lib/navigation';
-import { isTabEnabled } from './lib/sectorUtils';
+import { getClinicSettings, isTabEnabled } from './lib/sectorUtils';
+
+// index.html'deki başlık: giriş yapılmamışken geçerli
+const DEFAULT_TITLE = document.title;
 
 function App() {
   const { toast } = useToast();
@@ -195,18 +198,18 @@ function App() {
       playNotificationSound();
 
       const latestReq = requests.find(r => r.status === 'bekliyor');
-      const patientName = latestReq?.patient?.full_name || 'Bir hasta';
+      const patientName = latestReq?.patient?.full_name || 'Bir kişi';
 
       toast.warning(
-        `"${patientName}" online randevu talebinde bulundu!`,
-        'Yeni Randevu Talebi!'
+        `${patientName} randevu istiyor.`,
+        'Yeni talep'
       );
 
       // Masaüstü bildirim
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
         try {
-          const notif = new Notification('Yeni Randevu Talebi!', {
-            body: `${patientName} randevu talebi gönderdi. İncelemek için tıklayınız.`,
+          const notif = new Notification('Yeni randevu talebi', {
+            body: `${patientName} randevu istiyor. Bakmak için tıklayın.`,
             icon: '/favicon.svg',
             tag: 'new-session-request',
             renotify: true
@@ -234,30 +237,17 @@ function App() {
     return () => clearInterval(minuteReminder);
   }, [pendingCount]);
 
-  // 5. Sekme Başlığı Yanıp Sönme Efekti (Arka plandaki kullanıcı için)
+  // 5. Sekme başlığı: işletme adı, bekleyen talep varsa başında sayısı
   useEffect(() => {
-    if (pendingCount === 0) {
-      document.title = 'Fizyotim — Klinik Yönetim Sistemi';
-      return;
-    }
-
-    let toggle = false;
-    const titleBlinker = setInterval(() => {
-      document.title = toggle 
-        ? `(${pendingCount}) Yeni talep — Fizyotim` 
-        : `Onay Bekleyen Talep (${pendingCount}) — Fizyotim`;
-      toggle = !toggle;
-    }, 1200);
-
-    return () => {
-      clearInterval(titleBlinker);
-      document.title = 'Fizyotim — Klinik Yönetim Sistemi';
-    };
-  }, [pendingCount]);
+    if (!clinic?.name) return;
+    const base = `${clinic.name} — Fizyotim`;
+    document.title = pendingCount > 0 ? `(${pendingCount}) ${base}` : base;
+    return () => { document.title = DEFAULT_TITLE; };
+  }, [pendingCount, clinic?.name]);
 
   const fetchData = async (showSpinner = true) => {
     if (clinic?.is_demo_sandbox) {
-      const secKey = clinic?.working_schedule?.sector_type || clinic?.working_days?.sector_type || 'fizyoterapi';
+      const secKey = getClinicSettings(clinic).sector_type || 'fizyoterapi';
       const demoData = buildSectorDemoDataset(secKey);
       setPatients(demoData.patients);
       setTreatments(demoData.treatments);

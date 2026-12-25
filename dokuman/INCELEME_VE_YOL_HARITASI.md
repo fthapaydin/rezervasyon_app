@@ -365,6 +365,35 @@ Tüm Faz 1 değişiklikleri üç depoda da `faz1-guvenlik` dalında; main'e birl
 - Token 12 saat geçerli ve localStorage'da tutuluyor; ileride httpOnly cookie ve yenileme token'ı düşünülebilir.
 - Paneldeki eski `[CID:...]` / `tenant_patient_ids` / `tenant_treatment_ids` mantığı ve `filterTenantData` artık gereksiz; Faz 2'de kaldırılabilir.
 
+### Arayüz ve modüler yapı — Durum (25.12.2026): kod tamam, yayına alınmadı
+Dal: üç uygulamada da `arayuz-moduler`.
+
+**Nasıl çalışıyor**
+- İş türü ve açık modüller işletme kaydında durur. Süper admin hesabı açarken ya da sonradan seçer; işletme kendi Ayarlar ekranından da değiştirebilir. Menü, personel yetki listesi ve randevu sitesi buna göre şekillenir.
+- Ayarlar yalnızca `getClinicSettings(clinic)` ile okunur (`working_schedule` + `working_days`, ikincisi üstün). Kolonlar doğrudan okunmaz.
+- Ortak kurallar `shared/` klasöründedir ve `node scripts/sync-shared.mjs` ile kopyalanır. Uygulamalardaki kopyalar elle düzenlenmez. Kontrol: `--check`.
+- Randevu bağlantısı panelde `lib/bookingUrl.js`, süper adminde `lib/api.js` üzerinden üretilir.
+
+**Düzelen hatalar**
+- Ayarlar'da değiştirilen iş türü, modül ve saatler gerçek hesaplarda etkisiz kalıyordu.
+- Özet sayfasından kopyalanan bağlantı `?klinik=` yazıyordu, randevu sitesi `?clinic=` okuyordu; müşteri ilk sıradaki başka bir işletmeye düşüyordu. Bulunamayan bağlantı artık başka işletmeye yönlenmez, eski biçim de çalışır.
+- Tanıtım sayfasındaki form, kayıt başarısız olsa da "alındı" diyordu.
+- Süper admin yeni işletmede iş türü seçemiyordu, hepsi fizyoterapi açılıyordu; deneme hesapları "Pasif" görünüyordu.
+- Berber, saha gibi işletmelerde ayar yapılmadan "Evde / Uzaktan" seçeneği çıkıyordu.
+- Müşteriye giden mesajlar her işletmede "Fizyotim Kliniği" adıyla ve klinik diliyle gidiyordu, Ayarlar'daki şablonlar kullanılmıyordu. Artık tek kaynak `shared/messageUtils.js` (panel + backend); işletmenin adı ve kendi metni kullanılır.
+- Makbuz ve rapor PDF'leri sektörün terimlerini kullanır. "Resmi kayıt geçerliliği taşır" ibaresi kaldırıldı, "Mali belge yerine geçmez" yazıldı.
+
+**Yayına alırken (elle)**
+1. [ ] Faz 1'deki 01 numaralı migration'dan sonra `20261212_01_moduller.sql` çalıştırılacak.
+2. [ ] Panel ve süper admin hosting ayarlarına `VITE_BOOKING_URL` eklenecek (yoksa `https://randevu.fizyotim.com` kullanılır).
+
+**Açık kalanlar**
+- Çakışma kontrolü yalnızca aynı başlangıç saatine bakıyor; 60 dakikalık randevunun ortasına ikinci randevu alınabiliyor. Faz 2'de süreyi hesaba katan kontrol gerekli.
+- KVKK, gizlilik ve sözleşme sayfaları yok; tanıtım sayfasındaki tıklanmayan metinler kaldırıldı.
+- Ürün adı kararı (bkz. 6. Marka): sektör şablonlarında farklı adlar var, genel ad şimdilik "Fizyotim".
+- `npm test` (kök dizin) canlı veritabanında kayıt değiştiriyor; test projesi açılmadan çalıştırılmamalı.
+- Karekod görseli dış bir servisten (api.qrserver.com) geliyor.
+
 ### Fiyatlandırma önerisi
 | Paket | Fiyat (örnek) | İçerik |
 |---|---|---|

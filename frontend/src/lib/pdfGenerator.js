@@ -1,6 +1,10 @@
 import * as jsPDFModule from 'jspdf';
 import * as autoTableModule from 'jspdf-autotable';
 import { getSessionLocation, getSessionLocationMeta } from './sessionLocationUtils.js';
+import { getClinicSectorConfig } from './sectorUtils.js';
+
+// PDF yazı tipi Türkçe harfleri desteklemediği için metinler toPdfText'ten geçer
+const upper = (text) => toPdfText(String(text).toLocaleUpperCase('tr-TR'));
 
 // jsPDF nesnesini hem ESM hem CJS ortamlarında güvenle başlatıcı
 export function createJsPdfDoc(options = { orientation: 'portrait', unit: 'mm', format: 'a4' }) {
@@ -67,12 +71,13 @@ export function createReceiptWhatsAppMessage(payment, clinic) {
   const patient = payment.patient || {};
   const session = payment.session || {};
   const therapist = session.therapist || {};
-  const clinicName = clinic?.name || 'Fizyotim Kliniği';
-  const patientName = patient.full_name || 'Değerli Danışanımız';
+  const terms = getClinicSectorConfig(clinic);
+  const clinicName = clinic?.name || terms.businessSingular;
+  const patientName = patient.full_name || terms.clientSingular;
   const doctorName = therapist.full_name 
     ? `${therapist.title ? therapist.title + ' ' : ''}${therapist.full_name}`
-    : (clinic?.owner_name || 'Klinik Uzmanı');
-  const treatmentName = session.treatment?.name || 'Seans / Tedavi Hizmeti';
+    : (clinic?.owner_name || '-');
+  const treatmentName = session.treatment?.name || terms.serviceSingular;
   const locationMeta = getSessionLocationMeta(getSessionLocation(session));
   
   const receiptId = payment.id ? payment.id.slice(0, 8).toUpperCase() : '00000000';
@@ -83,18 +88,16 @@ export function createReceiptWhatsAppMessage(payment, clinic) {
 
   return `Sayın *${patientName}*,
 
-*${clinicName}* bünyesinde gerceklestirilen seansınız icin odeme tahsilatınız basarıyla alınmıstır.
+Ödemenizi aldık, teşekkür ederiz.
 
 *Makbuz No:* #MAK-${receiptId}
 *Tarih:* ${dateStr} - ${timeStr}
-*Uygulayan Uzman:* ${doctorName}
+*${terms.staffSingular}:* ${doctorName}
 *Hizmet:* ${treatmentName} (${locationMeta.label})
-*Odeme Yontemi:* ${payment.payment_method || 'Nakit'} (${payment.installments > 1 ? `${payment.installments} Taksit` : 'Pesin'})
-*Tahsil Edilen Tutar:* ${amountStr} TL
+*Ödeme yöntemi:* ${payment.payment_method || 'Nakit'} (${payment.installments > 1 ? `${payment.installments} Taksit` : 'Peşin'})
+*Tutar:* ${amountStr} TL
 
-Bizi tercih ettiginiz icin tesekkur eder, saglikli gunler dileriz.
-
-*${clinicName}*${clinic?.phone ? `\nIletisim: ${clinic.phone}` : ''}${clinic?.address ? `\nAdres: ${clinic.address}` : ''}`;
+*${clinicName}*${clinic?.phone ? `\nTelefon: ${clinic.phone}` : ''}${clinic?.address ? `\nAdres: ${clinic.address}` : ''}`;
 }
 
 // --- Makbuz İçin E-Posta Taslağı Oluşturucu ---
@@ -102,12 +105,13 @@ export function createReceiptEmailDraft(payment, clinic) {
   const patient = payment.patient || {};
   const session = payment.session || {};
   const therapist = session.therapist || {};
-  const clinicName = clinic?.name || 'Fizyotim Kliniği';
-  const patientName = patient.full_name || 'Değerli Danışanımız';
+  const terms = getClinicSectorConfig(clinic);
+  const clinicName = clinic?.name || terms.businessSingular;
+  const patientName = patient.full_name || terms.clientSingular;
   const doctorName = therapist.full_name 
     ? `${therapist.title ? therapist.title + ' ' : ''}${therapist.full_name}`
-    : (clinic?.owner_name || 'Klinik Uzmanı');
-  const treatmentName = session.treatment?.name || 'Seans / Tedavi Hizmeti';
+    : (clinic?.owner_name || '-');
+  const treatmentName = session.treatment?.name || terms.serviceSingular;
   const locationMeta = getSessionLocationMeta(getSessionLocation(session));
   
   const receiptId = payment.id ? payment.id.slice(0, 8).toUpperCase() : '00000000';
@@ -119,19 +123,16 @@ export function createReceiptEmailDraft(payment, clinic) {
   const subject = `Tahsilat Makbuzu - ${clinicName} (#MAK-${receiptId})`;
   const body = `Sayın ${patientName},
 
-${clinicName} bünyesinde gerçekleştirilen seansınız için ödeme tahsilatı başarıyla gerçekleştirilmiştir.
+Ödemenizi aldık, teşekkür ederiz. Ayrıntılar aşağıda.
 
-ÖDEME VE SEANS DETAYLARI
 --------------------------------------------------
 • Makbuz No: #MAK-${receiptId}
 • İşlem Tarihi: ${dateStr} ${timeStr}
-• Uygulayan Uzman: ${doctorName}
-• Alınan Hizmet: ${treatmentName} (${locationMeta.label})
+• ${terms.staffSingular}: ${doctorName}
+• Hizmet: ${treatmentName} (${locationMeta.label})
 • Ödeme Yöntemi: ${payment.payment_method || 'Nakit'} (${payment.installments > 1 ? `${payment.installments} Taksit` : 'Peşin'})
 • Tahsil Edilen Tutar: ${amountStr} TL
 --------------------------------------------------
-
-Bizi tercih ettiğiniz için teşekkür eder, sağlıklı ve ağrısız günler dileriz.
 
 ${clinicName}
 ${clinic?.phone ? `Telefon: ${clinic.phone}\n` : ''}${clinic?.email ? `E-posta: ${clinic.email}\n` : ''}${clinic?.address ? `Adres: ${clinic.address}\n` : ''}`;
@@ -157,13 +158,14 @@ export function generatePaymentReceipt(payment, clinic = null) {
   const dateStr = payDate.toLocaleDateString('tr-TR');
   const timeStr = payDate.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
   
-  const clinicName = clinic?.name || 'Fizyotim Saglik & Rehabilitasyon Klinigi';
+  const terms = getClinicSectorConfig(clinic);
+  const clinicName = clinic?.name || terms.businessSingular;
   const clinicOwner = clinic?.owner_name || '';
   const doctorName = therapist.full_name 
     ? `${therapist.title ? therapist.title + ' ' : ''}${therapist.full_name}`
-    : (clinicOwner || 'Klinik Sorumlu Uzmani');
+    : (clinicOwner || '-');
   
-  const treatmentName = session.treatment?.name || 'Fizyoterapi ve Rehabilitasyon Seansi';
+  const treatmentName = session.treatment?.name || terms.serviceSingular;
   const locationMeta = getSessionLocationMeta(getSessionLocation(session));
   const sessionDateStr = session.session_date ? new Date(session.session_date).toLocaleDateString('tr-TR') : dateStr;
   const sessionTimeStr = session.session_time ? session.session_time.substring(0, 5) : '';
@@ -248,7 +250,7 @@ export function generatePaymentReceipt(payment, clinic = null) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(5, 150, 105);
-  doc.text('HASTA BILGILERI', 19, cardY + 7);
+  doc.text(upper(`${terms.clientSingular} bilgileri`), 19, cardY + 7);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
@@ -262,7 +264,7 @@ export function generatePaymentReceipt(payment, clinic = null) {
   doc.text(toPdfText(`E-posta: ${patient.email || '-'}`), 19, cardY + 25.5);
   doc.setFontSize(7.5);
   doc.setTextColor(148, 163, 184);
-  doc.text(toPdfText(patient.id ? `Hasta No: #HST-${patient.id.slice(0, 8).toUpperCase()}` : ''), 19, cardY + 31);
+  doc.text(toPdfText(patient.id ? `Kayit No: #${patient.id.slice(0, 8).toUpperCase()}` : ''), 19, cardY + 31);
 
   // Sağ Kart: Seans & Doktor Bilgileri
   doc.setFillColor(248, 250, 252);
@@ -272,7 +274,7 @@ export function generatePaymentReceipt(payment, clinic = null) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(5, 150, 105);
-  doc.text('SEANS & DOKTOR BILGILERI', 113, cardY + 7);
+  doc.text(upper(`${terms.sessionSingular} bilgileri`), 113, cardY + 7);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
@@ -283,13 +285,13 @@ export function generatePaymentReceipt(payment, clinic = null) {
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
   doc.text(toPdfText(`Hizmet: ${treatmentName} (${locationMeta.label})`), 113, cardY + 20);
-  doc.text(toPdfText(`Seans Tarihi: ${sessionDateStr} ${sessionTimeStr}`.trim()), 113, cardY + 25.5);
+  doc.text(toPdfText(`Tarih: ${sessionDateStr} ${sessionTimeStr}`.trim()), 113, cardY + 25.5);
   doc.text(toPdfText(`Odeme Yolu: ${payment.payment_method || 'Nakit'} (${payment.installments > 1 ? `${payment.installments} Taksit` : 'Pesin'})`), 113, cardY + 31);
 
   // --- Hizmet & Tahsilat Kalemleri Tablosu ---
   runAutoTable(doc, {
     startY: 93,
-    head: [['#', 'Hizmet / Seans Aciklamasi', 'Uygulayan Uzman', 'Odeme Yontemi', 'Taksit', 'Tutar (TL)']],
+    head: [['#', 'Hizmet', toPdfText(terms.staffSingular), 'Odeme Yontemi', 'Taksit', 'Tutar (TL)']],
     body: [
       [
         '1',
@@ -353,7 +355,7 @@ export function generatePaymentReceipt(payment, clinic = null) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text(toPdfText('Belirtilen tutar klinigimiz tarafindan basariyla tahsil edilerek hasta hesabina islenmistir.'), 14, endY + 11);
+  doc.text(toPdfText('Yukaridaki tutar tahsil edilmistir.'), 14, endY + 11);
   doc.text(toPdfText(`Islem Takip Referansi: #${payment.id ? payment.id : 'N/A'}`), 14, endY + 16);
 
   // --- Yetkili İmza & Kaşe Alanı ---
@@ -383,12 +385,12 @@ export function generatePaymentReceipt(payment, clinic = null) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
-  doc.text('Odeme Yapan Hasta / Danisan', 165, signY, { align: 'center' });
+  doc.text('Odeme Yapan', 165, signY, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text(toPdfText(patient.full_name || 'Hasta'), 165, signY + 5, { align: 'center' });
+  doc.text(toPdfText(patient.full_name || terms.clientSingular), 165, signY + 5, { align: 'center' });
 
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.4);
@@ -406,11 +408,11 @@ export function generatePaymentReceipt(payment, clinic = null) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(148, 163, 184);
-  doc.text(toPdfText(`Bu makbuz ${clinicName} yonetim sistemi uzerinden elektronik ortamda uretilmistir. Resmi kayit gecerliligi tasir.`), 14, 285);
+  doc.text(toPdfText(`Bu makbuz ${clinicName} tarafindan duzenlenmistir. Mali belge yerine gecmez.`), 14, 285);
   doc.text(toPdfText(`Sayfa 1 / 1`), 196, 285, { align: 'right' });
 
   // İndir
-  const safePatientName = toPdfText(patient.full_name || 'Hasta').replace(/\s+/g, '_');
+  const safePatientName = toPdfText(patient.full_name || terms.clientSingular).replace(/\s+/g, '_');
   const safeDate = dateStr.replace(/\./g, '-');
   doc.save(`Makbuz_${safePatientName}_${safeDate}.pdf`);
 }
@@ -421,7 +423,8 @@ export function generatePaymentReceipt(payment, clinic = null) {
 export function generateSessionReport(patient, patientSessions, clinic = null) {
   const doc = createJsPdfDoc({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
-  const clinicName = clinic?.name || 'Fizyotim Saglik & Rehabilitasyon Klinigi';
+  const terms = getClinicSectorConfig(clinic);
+  const clinicName = clinic?.name || terms.businessSingular;
   const clinicOwner = clinic?.owner_name || '';
   const dateStr = new Date().toLocaleDateString('tr-TR');
 
@@ -453,7 +456,7 @@ export function generateSessionReport(patient, patientSessions, clinic = null) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(5, 150, 105);
-  doc.text('HASTA SEANS RAPORU', 196, 20, { align: 'right' });
+  doc.text(upper(`${terms.sessionSingular} raporu`), 196, 20, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
@@ -473,7 +476,7 @@ export function generateSessionReport(patient, patientSessions, clinic = null) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(30, 41, 59);
-  doc.text(toPdfText(patient.full_name || 'Hasta'), 19, 49);
+  doc.text(toPdfText(patient.full_name || terms.clientSingular), 19, 49);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -489,12 +492,12 @@ export function generateSessionReport(patient, patientSessions, clinic = null) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(5, 150, 105);
-  doc.text(toPdfText(`Seans Durumu: ${completed} / ${totalPlanned} Tamamlandi`), 190, 49, { align: 'right' });
+  doc.text(toPdfText(`Durum: ${completed} / ${totalPlanned} Tamamlandi`), 190, 49, { align: 'right' });
 
   // Seans Tablosu
   runAutoTable(doc, {
     startY: 71,
-    head: [['#', 'Tarih', 'Saat', 'Tedavi / Hizmet', 'Yer', 'Uygulayan Uzman', 'Durum']],
+    head: [['#', 'Tarih', 'Saat', 'Hizmet', 'Yer', toPdfText(terms.staffSingular), 'Durum']],
     body: (patientSessions || []).map((s, i) => {
       const docName = s.therapist?.full_name 
         ? `${s.therapist.title ? s.therapist.title + ' ' : ''}${s.therapist.full_name}`
@@ -526,7 +529,7 @@ export function generateSessionReport(patient, patientSessions, clinic = null) {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(30, 41, 59);
-  doc.text(`Genel Ozet: Toplam ${(patientSessions || []).length} seans planlamasindan ${completed} seans basariyla tamamlanmistir.`, 14, y);
+  doc.text(`Toplam ${(patientSessions || []).length} kayit, ${completed} tamamlanan.`, 14, y);
 
   doc.setDrawColor(226, 232, 240);
   doc.line(14, 280, 196, 280);
@@ -534,8 +537,8 @@ export function generateSessionReport(patient, patientSessions, clinic = null) {
   doc.setTextColor(148, 163, 184);
   doc.text(toPdfText(`Bu rapor ${clinicName} tarafindan saglanmistir.`), 14, 285);
 
-  const safeName = toPdfText(patient.full_name || 'Hasta').replace(/\s+/g, '_');
-  doc.save(`${safeName}_seans_raporu.pdf`);
+  const safeName = toPdfText(patient.full_name || terms.clientSingular).replace(/\s+/g, '_');
+  doc.save(`${safeName}_randevu_raporu.pdf`);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -544,7 +547,8 @@ export function generateSessionReport(patient, patientSessions, clinic = null) {
 export function generatePatientSummary(patient, patientSessions, patientPayments, clinic = null) {
   const doc = createJsPdfDoc({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
-  const clinicName = clinic?.name || 'Fizyotim Saglik & Rehabilitasyon Klinigi';
+  const terms = getClinicSectorConfig(clinic);
+  const clinicName = clinic?.name || terms.businessSingular;
   const clinicOwner = clinic?.owner_name || '';
   const dateStr = new Date().toLocaleDateString('tr-TR');
 
@@ -576,7 +580,7 @@ export function generatePatientSummary(patient, patientSessions, patientPayments
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(5, 150, 105);
-  doc.text('HASTA HESAP VE TEDAVI OZETI', 196, 20, { align: 'right' });
+  doc.text(upper(`${terms.clientSingular} hesap ozeti`), 196, 20, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
@@ -602,11 +606,11 @@ export function generatePatientSummary(patient, patientSessions, patientPayments
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
-  doc.text('SEANS SURECI', 18, 49);
+  doc.text(upper(terms.sessionPlural), 18, 49);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(30, 41, 59);
-  doc.text(`${completed} / ${totalPlanned} Seans`, 18, 59);
+  doc.text(`${completed} / ${totalPlanned}`, 18, 59);
 
   // 2. Toplam Ödenen
   doc.setFillColor(236, 253, 245);
@@ -652,12 +656,12 @@ export function generatePatientSummary(patient, patientSessions, patientPayments
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   doc.setTextColor(30, 41, 59);
-  doc.text(toPdfText(`Hasta: ${patient.full_name || 'Hasta'}   |   Tel: ${patient.phone || '-'}   |   E-posta: ${patient.email || '-'}`), 14, 73);
+  doc.text(toPdfText(`${terms.clientSingular}: ${patient.full_name || terms.clientSingular}   |   Tel: ${patient.phone || '-'}   |   E-posta: ${patient.email || '-'}`), 14, 73);
 
   // Seanslar Tablosu
   runAutoTable(doc, {
     startY: 78,
-    head: [['#', 'Seans Tarihi', 'Tedavi / Hizmet', 'Ucret (TL)', 'Durum']],
+    head: [['#', 'Tarih', 'Hizmet', 'Ucret (TL)', 'Durum']],
     body: (patientSessions || []).map((s, i) => [
       i + 1,
       s.session_date ? new Date(s.session_date).toLocaleDateString('tr-TR') : '-',
@@ -701,6 +705,6 @@ export function generatePatientSummary(patient, patientSessions, patientPayments
   doc.setTextColor(148, 163, 184);
   doc.text(toPdfText(`Bu hesap ozeti ${clinicName} tarafindan hazirlanmistir.`), 14, 285);
 
-  const safeName = toPdfText(patient.full_name || 'Hasta').replace(/\s+/g, '_');
+  const safeName = toPdfText(patient.full_name || terms.clientSingular).replace(/\s+/g, '_');
   doc.save(`${safeName}_hesap_ozeti.pdf`);
 }

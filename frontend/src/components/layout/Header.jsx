@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { bookingUrlFor } from '../../lib/bookingUrl';
 import axios from 'axios';
 import {
   RefreshCw, Link2, QrCode, Megaphone, Bell, Volume2, ExternalLink, KeyRound,
@@ -11,7 +12,6 @@ import { playNotificationSound } from '../../lib/notificationSound';
 import { API_URL } from '../../lib/api';
 import { getClinicSectorConfig } from '../../lib/sectorUtils';
 
-const BOOKING_BASE = import.meta.env.VITE_BOOKING_URL || 'https://randevu.fizyotim.com';
 
 function useClickOutside(ref, open, close) {
   useEffect(() => {
@@ -90,7 +90,7 @@ export default function Header({
   useClickOutside(bookingRef, openMenu === 'booking', closeMenu);
   useClickOutside(userRef, openMenu === 'user', closeMenu);
 
-  const bookingUrl = clinic?.slug ? `${BOOKING_BASE}/?clinic=${clinic.slug}` : BOOKING_BASE;
+  const bookingUrl = bookingUrlFor(clinic);
 
   const handleCopyLink = async () => {
     closeMenu();
