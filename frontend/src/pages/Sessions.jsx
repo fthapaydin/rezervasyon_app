@@ -21,6 +21,10 @@ import { getTreatmentAssignedStaff } from '../lib/rbacUtils';
 import { getSessionLocation, cleanSessionNotes, encodeSessionNotes } from '../lib/sessionLocationUtils';
 import LocationSelector, { LocationBadge } from '../components/common/LocationSelector';
 import { getClinicSectorConfig, buildDirectWhatsAppUrl } from '../lib/sectorUtils';
+import { findConflict, splitConflicts, slotRange, rangesOverlap, minutesToClock } from '../lib/conflictUtils';
+import {
+  approveSessionRequest, conflictMessage, isConflictError, sessionTimeRange, DB_CONFLICT_MESSAGE
+} from '../lib/sessionWrites';
 
 const DAY_NAMES = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
 const SHORT_DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -38,6 +42,9 @@ function formatDate(d) {
   return local.toISOString().split('T')[0];
 }
 function addDays(d, n) { const r = new Date(d); r.setDate(r.getDate() + n); return r; }
+
+// Takvim satırları tam saattir: 14:30 randevusu 14:00 satırında durur
+const rowHour = (time) => `${(time || '').substring(0, 2)}:00`;
 
 /* ─── Draggable Session Card ─── */
 function DraggableCard({ session, children }) {
@@ -233,21 +240,46 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
   const sessionMap = useMemo(() => {
     const map = {};
     filteredSessions.forEach(s => {
-      const dk = s.session_date, tk = s.session_time?.substring(0, 5);
+      const dk = s.session_date, tk = rowHour(s.session_time);
       if (!map[dk]) map[dk] = {};
       if (!map[dk][tk]) map[dk][tk] = [];
       map[dk][tk].push({ ...s, _type: 'session' });
     });
     (filteredRequests || []).forEach(r => {
       if (r.status === 'bekliyor') {
-        const dk = r.requested_date, tk = r.requested_time?.substring(0, 5);
+        const dk = r.requested_date, tk = rowHour(r.requested_time);
         if (!map[dk]) map[dk] = {};
         if (!map[dk][tk]) map[dk][tk] = [];
         map[dk][tk].push({ ...r, _type: 'request' });
       }
     });
+    const timeOf = (x) => x.session_time || x.requested_time || '';
+    Object.values(map).forEach((day) => Object.values(day).forEach((list) => list.sort((a, b) => timeOf(a).localeCompare(timeOf(b)))));
     return map;
   }, [filteredSessions, filteredRequests]);
+
+  // Önceki satırda başlayıp bu saate taşan randevular
+  const ongoingAt = (dateStr, hour) => {
+    const start = slotRange({ session_date: dateStr, session_time: hour }).start;
+    return filteredSessions.filter((s) => {
+      if (s.status === 'iptal' || s.session_date !== dateStr) return false;
+      const range = slotRange(s, treatments);
+      return range.start < start && rangesOverlap(range, { start, end: start + 60 });
+    });
+  };
+
+  // Çakışma varsa uyarı gösterir ve true döner
+  const warnIfConflict = (candidate) => {
+    const conflict = findConflict(candidate, sessions, treatments);
+    if (conflict) toast.warning(conflictMessage(conflict, { sector, staff }), 'Saat dolu');
+    return Boolean(conflict);
+  };
+
+  const showSaveError = (err, fallback) => {
+    console.error(err);
+    if (isConflictError(err)) toast.warning(DB_CONFLICT_MESSAGE, 'Saat dolu');
+    else toast.error(fallback, 'Hata');
+  };
 
   const getSessionNumber = (session) => {
     if (session._type === 'request') return null;
@@ -301,38 +333,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       return;
     }
 
-    // Çakışma Kontrolü 1: Aynı hastanın aynı gün ve saatte başka seansı var mı?
-    const patientConflict = sessions.find(s => 
-      s.session_date === formData.session_date && 
-      s.session_time?.substring(0, 5) === timeFormatted && 
-      s.patient_id === formData.patient_id &&
-      s.status !== 'iptal'
-    );
-    if (patientConflict) {
-      toast.warning(
-        `${formData.session_date} ${timeFormatted} için bu kişinin zaten bir kaydı var.`,
-        'Çakışma'
-      );
-      return;
-    }
-
-    // Çakışma Kontrolü 2: Seçilen fizyoterapistin aynı gün ve saatte başka seansı var mı?
-    if (formData.therapist_id) {
-      const therapistConflict = sessions.find(s => 
-        s.session_date === formData.session_date && 
-        s.session_time?.substring(0, 5) === timeFormatted && 
-        s.therapist_id === formData.therapist_id &&
-        s.status !== 'iptal'
-      );
-      if (therapistConflict) {
-        const therapistName = staff.find(st => st.id === formData.therapist_id)?.full_name || `Seçilen ${sector.staffSingular.toLowerCase()}`;
-        toast.warning(
-          `${therapistName}: ${formData.session_date} ${timeFormatted} dolu. Başka bir saat ya da kişi seçin.`,
-          'Saat dolu'
-        );
-        return;
-      }
-    }
+    if (warnIfConflict({ ...formData, id: undefined })) return;
 
     setSubmitting(true);
     try {
@@ -353,15 +354,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       
       const { error } = await supabase.from('sessions').insert([payload]);
       if (error) throw error;
-      
-      axios.post(`${API_URL}/sessions`, payload).catch(() => {});
+
       toast.success('Takvime eklendi.', 'Kaydedildi');
       setModalMode(null); 
       refresh(); 
     }
     catch (err) {
-      console.error(err);
-      toast.error('Kayıt oluşturulamadı.', 'Hata'); 
+      showSaveError(err, 'Kayıt oluşturulamadı.');
     } 
     finally { setSubmitting(false); }
   };
@@ -394,41 +393,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       return;
     }
 
-    const timeFormatted = formData.session_time?.substring(0, 5);
-
-    // Düzenlemede çakışma kontrolü (kendi seansı hariç)
-    const patientConflict = sessions.find(s => 
-      s.id !== formData.id &&
-      s.session_date === formData.session_date && 
-      s.session_time?.substring(0, 5) === timeFormatted && 
-      s.patient_id === formData.patient_id &&
-      s.status !== 'iptal'
-    );
-    if (patientConflict) {
-      toast.warning(
-        `${formData.session_date} ${timeFormatted} için bu kişinin başka bir kaydı var.`,
-        'Çakışma'
-      );
-      return;
-    }
-
-    if (formData.therapist_id) {
-      const therapistConflict = sessions.find(s => 
-        s.id !== formData.id &&
-        s.session_date === formData.session_date && 
-        s.session_time?.substring(0, 5) === timeFormatted && 
-        s.therapist_id === formData.therapist_id &&
-        s.status !== 'iptal'
-      );
-      if (therapistConflict) {
-        const therapistName = staff.find(st => st.id === formData.therapist_id)?.full_name || `Seçilen ${sector.staffSingular.toLowerCase()}`;
-        toast.warning(
-          `${therapistName}: ${formData.session_date} ${timeFormatted} dolu.`,
-          'Saat dolu'
-        );
-        return;
-      }
-    }
+    if (formData.status !== 'iptal' && warnIfConflict(formData)) return;
 
     setSubmitting(true);
     try {
@@ -454,14 +419,12 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       
       if (error) throw error;
 
-      axios.put(`${API_URL}/sessions/${formData.id}`, payload).catch(() => {});
       toast.success('Kayıt güncellendi.', 'Güncellendi');
       setModalMode(null); 
       refresh(); 
     }
     catch (err) {
-      console.error(err);
-      toast.error('Kayıt güncellenemedi.', 'Hata'); 
+      showSaveError(err, 'Kayıt güncellenemedi.');
     } 
     finally { setSubmitting(false); }
   };
@@ -519,20 +482,39 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
         cur = addDays(cur, stepDays);
       }
 
-      const { error: insertErr } = await supabase.from('sessions').insert(rows);
+      const { accepted, skipped } = splitConflicts(rows, sessions, treatments);
+      if (accepted.length === 0) {
+        toast.warning('Seçilen günlerin hepsinde bu saat dolu, kayıt eklenmedi.', 'Saat dolu');
+        return;
+      }
+
+      const { error: insertErr } = await supabase.from('sessions').insert(accepted);
       if (insertErr) throw insertErr;
 
-      axios.post(`${API_URL}/sessions/recurring`, { ...recurData, clinic_id: clinic?.id, therapist_id: recurData.therapist_id || null }).catch(() => {});
-      toast.success(`${count} kayıt takvime eklendi.`, 'Kaydedildi');
+      if (skipped.length > 0) {
+        const dates = skipped.map((r) => new Date(`${r.session_date}T00:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }));
+        toast.warning(`${accepted.length} kayıt eklendi. Dolu olduğu için atlanan günler: ${dates.join(', ')}.`, 'Bazı günler dolu', 9000);
+      } else {
+        toast.success(`${accepted.length} kayıt takvime eklendi.`, 'Kaydedildi');
+      }
       setModalMode(null); 
       refresh(); 
     }
     catch (err) { 
-      console.error(err);
-      toast.error('Tekrarlayan kayıtlar oluşturulamadı: ' + (err.message || ''), 'Hata'); 
+      showSaveError(err, 'Tekrarlayan kayıtlar oluşturulamadı.');
     } 
     finally { setSubmitting(false); }
   };
+
+  const copyOf = (s, date) => ({
+    patient_id: s.patient_id,
+    treatment_id: s.treatment_id,
+    therapist_id: s.therapist_id || null,
+    session_date: date,
+    session_time: s.session_time,
+    notes: s.notes || null,
+    status: 'bekliyor'
+  });
 
   // 1. Mevcut Haftanın Randevularını Kopyala
   const handleCopyCurrentWeek = () => {
@@ -569,40 +551,12 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     setCopyingWeek(true);
     try {
       const targetMonday = weekStart;
-      const payloads = [];
-      let skippedCount = 0;
-
-      copiedWeek.sessions.forEach(s => {
-        const sourceDate = new Date(s.session_date + 'T00:00:00');
-        const dayIdx = (sourceDate.getDay() + 6) % 7; // 0 = Pzt, 6 = Paz
-        const targetDateStr = formatDate(addDays(targetMonday, dayIdx));
-        const timeStr = s.session_time?.substring(0, 5);
-
-        // Çakışma kontrolü
-        const conflict = sessions.some(ex => 
-          ex.session_date === targetDateStr && 
-          ex.session_time?.substring(0, 5) === timeStr && 
-          ex.status !== 'iptal' &&
-          (
-            ex.patient_id === s.patient_id || 
-            (s.therapist_id && ex.therapist_id === s.therapist_id)
-          )
-        );
-
-        if (conflict) {
-          skippedCount++;
-        } else {
-          payloads.push({
-            patient_id: s.patient_id,
-            treatment_id: s.treatment_id,
-            therapist_id: s.therapist_id || null,
-            session_date: targetDateStr,
-            session_time: s.session_time,
-            notes: s.notes || null,
-            status: 'bekliyor'
-          });
-        }
+      const rows = copiedWeek.sessions.map((s) => {
+        const dayIdx = (new Date(s.session_date + 'T00:00:00').getDay() + 6) % 7; // 0 = Pzt, 6 = Paz
+        return copyOf(s, formatDate(addDays(targetMonday, dayIdx)));
       });
+      const { accepted: payloads, skipped } = splitConflicts(rows, sessions, treatments);
+      const skippedCount = skipped.length;
 
       if (payloads.length === 0) {
         toast.warning(
@@ -621,8 +575,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       );
       refresh();
     } catch (err) {
-      console.error(err);
-      toast.error('Yapıştırılamadı: ' + (err.message || ''), 'Hata');
+      showSaveError(err, 'Yapıştırılamadı.');
     } finally {
       setCopyingWeek(false);
     }
@@ -643,41 +596,14 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
     setCopyingWeek(true);
     try {
-      const payloads = [];
-      let skippedCount = 0;
-
+      const rows = [];
       for (let w = 1; w <= numWeeks; w++) {
-        const offsetDays = w * 7;
-        currentWeekSessions.forEach(s => {
-          const sourceDate = new Date(s.session_date + 'T00:00:00');
-          const targetDateStr = formatDate(addDays(sourceDate, offsetDays));
-          const timeStr = s.session_time?.substring(0, 5);
-
-          const conflict = sessions.some(ex => 
-            ex.session_date === targetDateStr && 
-            ex.session_time?.substring(0, 5) === timeStr && 
-            ex.status !== 'iptal' &&
-            (
-              ex.patient_id === s.patient_id || 
-              (s.therapist_id && ex.therapist_id === s.therapist_id)
-            )
-          );
-
-          if (conflict) {
-            skippedCount++;
-          } else {
-            payloads.push({
-              patient_id: s.patient_id,
-              treatment_id: s.treatment_id,
-              therapist_id: s.therapist_id || null,
-              session_date: targetDateStr,
-              session_time: s.session_time,
-              notes: s.notes || null,
-              status: 'bekliyor'
-            });
-          }
+        currentWeekSessions.forEach((s) => {
+          rows.push(copyOf(s, formatDate(addDays(new Date(s.session_date + 'T00:00:00'), w * 7))));
         });
       }
+      const { accepted: payloads, skipped } = splitConflicts(rows, sessions, treatments);
+      const skippedCount = skipped.length;
 
       if (payloads.length === 0) {
         toast.warning('Sonraki haftalardaki saatler dolu, kayıt eklenmedi.', 'Çakışma');
@@ -694,8 +620,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       setShowCopyWeekModal(false);
       refresh();
     } catch (err) {
-      console.error(err);
-      toast.error('Kopyalanamadı: ' + (err.message || ''), 'Hata');
+      showSaveError(err, 'Kopyalanamadı.');
     } finally {
       setCopyingWeek(false);
     }
@@ -717,22 +642,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
 
     setCopyingSingle(true);
     try {
-      // Çakışma kontrolü
-      const conflict = sessions.some(ex => 
-        ex.session_date === copySessionDate && 
-        ex.session_time?.substring(0, 5) === copySessionTime && 
-        ex.status !== 'iptal' &&
-        (
-          ex.patient_id === sessionToCopy.patient_id || 
-          (sessionToCopy.therapist_id && ex.therapist_id === sessionToCopy.therapist_id)
-        )
-      );
-
-      if (conflict) {
-        toast.warning(`Seçilen tarih ve saatte ${lc(sector.staffSingular)} ya da ${lc(sector.clientSingular)} için başka bir kayıt var.`, 'Çakışma');
-        setCopyingSingle(false);
-        return;
-      }
+      if (warnIfConflict({
+        patient_id: sessionToCopy.patient_id,
+        treatment_id: sessionToCopy.treatment_id,
+        therapist_id: sessionToCopy.therapist_id,
+        session_date: copySessionDate,
+        session_time: copySessionTime
+      })) return;
 
       const { error: insertErr } = await supabase.from('sessions').insert([{
         patient_id: sessionToCopy.patient_id,
@@ -754,8 +670,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       setSessionToCopy(null);
       refresh();
     } catch (err) {
-      console.error(err);
-      toast.error('Kopyalanamadı: ' + (err.message || ''), 'Hata');
+      showSaveError(err, 'Kopyalanamadı.');
     } finally {
       setCopyingSingle(false);
     }
@@ -788,8 +703,8 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     }
 
     try {
-      await supabase.from('sessions').update({ status }).eq('id', id);
-      axios.put(`${API_URL}/sessions/${id}`, { status }).catch(() => {});
+      const { error } = await supabase.from('sessions').update({ status }).eq('id', id);
+      if (error) throw error;
       refresh();
       if (status === 'tamamlandi') {
         toast.success(`${sessionData?.patient?.full_name || 'Kayıt'}: tamamlandı.`, 'Tamamlandı');
@@ -805,45 +720,26 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       } else {
         toast.info('Durum "Bekliyor" olarak güncellendi.', 'Durum değişti');
       }
-    } catch { 
-      toast.error('Durum güncellenemedi.', 'Hata'); 
+    } catch (err) {
+      showSaveError(err, 'Durum güncellenemedi.');
     }
   };
 
   const approveRequest = async (id) => {
     try {
-      // Talebi bul
       const req = requests.find(r => r.id === id);
-
-      // 1. Talebi onayla
-      const { error: updateErr } = await supabase
-        .from('session_requests')
-        .update({ status: 'onaylandi' })
-        .eq('id', id);
-      if (updateErr) throw updateErr;
-
-      // 2. Takvime seans ekle (kaybolma sorunu düzeltildi)
-      if (req) {
-        const { error: sessionErr } = await supabase
-          .from('sessions')
-          .insert([{
-            patient_id: req.patient_id,
-            treatment_id: req.treatment_id,
-            therapist_id: req.therapist_id || null,
-            session_date: req.requested_date,
-            session_time: req.requested_time,
-            notes: req.notes || null,
-            status: 'bekliyor'
-          }]);
-        if (sessionErr) console.error('Seans ekleme hatası:', sessionErr);
+      if (!req) return;
+      const { conflict } = await approveSessionRequest(req, { therapistId: req.therapist_id || null, notes: req.notes, treatments });
+      if (conflict) {
+        toast.warning(conflictMessage(conflict, { sector, staff }), 'Saat dolu');
+        return;
       }
 
       toast.success('Talep onaylandı ve takvime eklendi.', 'Onaylandı');
       refresh(); 
     }
     catch (err) {
-      console.error('Onaylama hatası:', err);
-      toast.error('Onaylanamadı.', 'Hata'); 
+      showSaveError(err, 'Onaylanamadı.');
     }
   };
 
@@ -891,10 +787,13 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
     // 3. Başka bir seans kartı üzerine bırakıldıysa
     else if (over.data?.current?.session_date && over.data?.current?.session_time) {
       targetDate = over.data.current.session_date;
-      targetTime = over.data.current.session_time.substring(0, 5);
+      targetTime = rowHour(over.data.current.session_time);
     }
 
     if (!targetDate || !targetTime) return;
+
+    // Kendi hücresine bırakılan 14:30 randevusu 14:00'e kaymasın
+    if (targetDate === session.session_date && targetTime === rowHour(session.session_time)) return;
 
     // Mola saati koruması
     if (isBreakSlot(targetTime, clinicSchedule)) {
@@ -914,49 +813,19 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
       return;
     }
 
-    // Çakışma Kontrolü
-    const conflict = sessions.some(ex => 
-      ex.id !== session.id &&
-      ex.session_date === targetDate && 
-      ex.session_time?.substring(0, 5) === targetTime && 
-      ex.status !== 'iptal' &&
-      (
-        ex.patient_id === session.patient_id || 
-        (session.therapist_id && ex.therapist_id === session.therapist_id)
-      )
-    );
-    if (conflict) {
-      toast.warning(
-        `${targetTime} saatinde ${lc(sector.staffSingular)} ya da ${lc(sector.clientSingular)} için başka bir kayıt var.`,
-        'Çakışma'
-      );
-      return;
-    }
-
-    const oldDate = session.session_date;
-    const oldTime = session.session_time?.substring(0, 5);
-    if (targetDate === oldDate && targetTime === oldTime) return;
+    if (warnIfConflict({ ...session, session_date: targetDate, session_time: targetTime })) return;
 
     try {
-      // 1. Supabase'i doğrudan güncelle
-      await supabase
+      const { error } = await supabase
         .from('sessions')
         .update({ session_date: targetDate, session_time: targetTime })
         .eq('id', session.id);
-
-      // 2. Backend'e de güncelleme gönder
-      axios.put(`${API_URL}/sessions/${session.id}`, {
-        session_date: targetDate,
-        session_time: targetTime
-      }).catch(() => {});
-
-      // 3. Verileri anında yenile
+      if (error) throw error;
       refresh();
     } catch (err) {
-      console.error('Drag drop error:', err);
-      alert('Taşıma sırasında hata oluştu.');
+      showSaveError(err, 'Taşınamadı.');
     }
-  }, [refresh]);
+  }, [refresh, sessions, treatments, staff, clinicSchedule]);
 
   const weekLabel = `${weekDays[0].toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} - ${weekDays[6].toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
@@ -1269,6 +1138,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                         const dateStr = formatDate(day);
                         const isToday = dateStr === today;
                         const cellSessions = sessionMap[dateStr]?.[hour] || [];
+                        const ongoing = cellSessions.length === 0 ? ongoingAt(dateStr, hour) : [];
                         const cellId = `cell|${dateStr}|${hour}`;
                         const dayKey = SHORT_DAYS[di];
                         const isBreak = isBreakSlot(hour, clinicSchedule);
@@ -1349,6 +1219,7 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                                         {!isReq && sn && <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-black/5 shrink-0">{sn.current}/{sn.total}</span>}
                                         {isReq && <span className="text-[8px] font-bold px-1 py-0.5 rounded bg-amber-200/70 text-amber-800 shrink-0">Talep</span>}
                                       </div>
+                                      <span className="text-[10px] font-medium text-gray-600 tabular-nums">{sessionTimeRange(s, treatments)}</span>
                                       <div className="flex items-center justify-between gap-1 text-[10px] text-gray-500 font-medium">
                                         <span className="truncate">{s.treatment?.name}</span>
                                         {!isReq && <LocationBadge location={getSessionLocation(s)} size="small" />}
@@ -1471,7 +1342,15 @@ export default function Sessions({ clinic, staff = [], sessions, requests = [], 
                                   </DraggableCard>
                                 );
                               })}
-                              {cellSessions.length === 0 && <Plus size={15} className="transition-transform group-hover:scale-110" strokeWidth={2} />}
+                              {cellSessions.length === 0 && (ongoing.length > 0 ? (
+                                <div className="px-1.5 py-1 space-y-0.5 text-[10px] leading-tight text-gray-500">
+                                  {ongoing.map((s) => (
+                                    <p key={s.id}>{s.therapist?.full_name || s.patient?.full_name}, bitiş {minutesToClock(slotRange(s, treatments).end)}</p>
+                                  ))}
+                                </div>
+                              ) : (
+                                <Plus size={15} className="transition-transform group-hover:scale-110" strokeWidth={2} />
+                              ))}
                             </div>
                           </DroppableCell>
                         );

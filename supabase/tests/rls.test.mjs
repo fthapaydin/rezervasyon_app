@@ -223,5 +223,59 @@ ok((await mkMod()).code === 'clinic_unavailable', 'online randevu kapalıyken ta
 await q(`update clinics set working_days = jsonb_set(working_days, '{modules}', '{"online_booking": true}') where id=$1`, [B]);
 ok((await mkMod()).ok, 'online randevu açılınca talep kabul edildi');
 
+// --- Migration 20261225_01 (çakışma) ---
+await db.exec(fs.readFileSync(MIG + '/20261225_01_cakisma.sql', 'utf8'));
+await db.exec(fs.readFileSync(MIG + '/20261225_01_cakisma.sql', 'utf8'));
+ok(true, 'çakışma migration iki kez hatasız çalışıyor');
+{
+  const D = (await q(`select (current_date+20)::text d, (current_date+21)::text n`))[0];
+  await q(`update treatments set duration_minutes=60 where id=$1`, [TB]);
+  const short = (await q(`insert into treatments (clinic_id,name,price,duration_minutes) values ($1,'Kısa',1,30) returning id`, [B]))[0].id;
+  const S2 = (await q(`insert into staff (clinic_id,full_name,email,role) values ($1,'İkinci Usta','iki@x.com','therapist') returning id`, [B]))[0].id;
+  const P = [];
+  for (const n of ['Bir', 'İki', 'Üç']) P.push((await q(`insert into patients (clinic_id,full_name,phone) values ($1,$2,$3) returning id`, [B, n, '0544000000' + P.length]))[0].id);
+  const add = async (p, st, tr, time, d = D.d, status = 'bekliyor') => {
+    try { return { id: (await q(`insert into sessions (clinic_id,patient_id,therapist_id,treatment_id,session_date,session_time,status) values ($1,$2,$3,$4,$5,$6,$7) returning id`, [B, p, st, tr, d, time, status]))[0].id }; }
+    catch (e) { return { code: e.code, detail: e.detail }; }
+  };
+  const upd = async (sql, args) => { try { await q(sql, args); return {}; } catch (e) { return { code: e.code, detail: e.detail }; } };
+
+  const first = await add(P[0], SB1, TB, '14:00');
+  ok(first.id, '14:00-15:00 eklendi');
+  let r = await add(P[1], SB1, short, '14:30');
+  ok(r.code === '23P01' && r.detail === 'staff', '14:30 aynı kişiye yazılamıyor ' + JSON.stringify(r));
+  r = await add(P[1], SB1, short, '13:45');
+  ok(r.code === '23P01', '13:45-14:15 başı bindiği için yazılamıyor');
+  ok((await add(P[1], SB1, short, '13:30')).id, '13:30-14:00 bitişik randevu serbest');
+  ok((await add(P[1], SB1, short, '15:00')).id, '15:00 bitişik randevu serbest');
+  r = await add(P[0], S2, short, '14:30');
+  ok(r.code === '23P01' && r.detail === 'client', 'aynı müşteri başka kişide de üst üste yazılamıyor');
+  const other = await add(P[2], S2, short, '14:30');
+  ok(other.id, 'başka kişi ve müşteri aynı saatte serbest');
+  r = await upd(`update sessions set therapist_id=$1 where id=$2`, [SB1, other.id]);
+  ok(r.code === '23P01', 'dolu kişiye taşınamıyor');
+  ok(!(await upd(`update sessions set status='tamamlandi', notes='x' where id=$1`, [first.id])).code, 'durum ve not değişikliği engellenmiyor');
+  const cancelled = await add(P[2], SB1, short, '14:15', D.d, 'iptal');
+  ok(cancelled.id, 'iptal kayıt çakışma sayılmıyor');
+  ok((await upd(`update sessions set status='bekliyor' where id=$1`, [cancelled.id])).code === '23P01', 'dolu saate iptal geri alınamıyor');
+  ok((await add(P[0], SB1, TB, '23:30')).id && (await add(P[1], SB1, short, '00:00', D.n)).code === '23P01', 'gece yarısını aşan randevu ertesi günle karşılaştırılıyor');
+  r = await upd(`insert into sessions (clinic_id,patient_id,therapist_id,treatment_id,session_date,session_time)
+    values ($1,$2,$4,$5,$6,'17:00'),($1,$3,$4,$5,$6,'17:30')`, [B, P[0], P[1], S2, TB, D.d]);
+  ok(r.code === '23P01', 'toplu eklemede kendi içindeki çakışma yakalanıyor');
+  const sb = (await tryQ(`select 1`)); ok(!sb.err, 'bağlantı sağlam');
+
+  let phone = 0;
+  const book = (st, tr, time) => as('anon', {}, () => q(`select public_create_booking_request($1,$2,$3,$4,$5,$6,$7,$8,$9) j`,
+    [B, 'Site Müşterisi', '0545111000' + phone++, tr, st, D.d, time, null, null]).then((x) => x[0].j));
+  ok((await book(SB1, short, '14:30')).code === 'slot_taken', 'site: dolu kişiye talep alınmıyor');
+  ok((await book(SB1, TB, '12:45')).code === 'slot_taken', 'site: uzun hizmet sonraki randevuya taşıyorsa alınmıyor');
+  ok((await book(null, short, '14:30')).code === 'slot_taken', 'site: herkes doluyken "fark etmez" alınmıyor');
+  ok((await book(null, short, '14:00')).ok, 'site: biri boşken "fark etmez" alınıyor');
+  await q(`insert into sessions (clinic_id,patient_id,treatment_id,session_date,session_time) values ($1,$2,$3,$4,'10:00')`, [B, P[0], short, D.d]);
+  ok((await book(SB1, short, '10:00')).ok, 'site: kişisi belli olmayan tek kayıt, iki kişiden birini kaplıyor');
+  const own = await as('anon', {}, () => q(`select public_create_booking_request($1,'Bir','05440000000',$2,$3,$4,'10:00',null,null) j`, [B, short, S2, D.d]).then((x) => x[0].j));
+  ok(own.code === 'client_busy', 'site: müşterinin kendi randevusuyla çakışan talep alınmıyor ' + own.code);
+}
+
 console.log(fails ? `\n${fails} TEST BAŞARISIZ` : '\nTÜM TESTLER GEÇTİ');
 process.exit(fails ? 1 : 0);

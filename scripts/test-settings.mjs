@@ -5,8 +5,9 @@ import {
   getClinicSettings, getClinicModules, getClinicSectorConfig, isTabEnabled, MODULES, SECTOR_LIST, SECTOR_PRESETS
 } from '../shared/sectorUtils.js';
 import { getClinicSchedule, isBreakSlot, isDayWorkingHour } from '../shared/scheduleUtils.js';
+import { findConflict, freeStaff, slotRange, splitConflicts } from '../shared/conflictUtils.js';
 import { MESSAGE_TYPES, renderMessage } from '../shared/messageUtils.js';
-import { getClinicLocations } from '../shared/sessionLocationUtils.js';
+import { encodeSessionNotes, getClinicLocations, getSessionLocation } from '../shared/sessionLocationUtils.js';
 
 // Kayıtla açılan hesap: iki kolon da dolu gelir
 const registered = (extra = {}) => ({
@@ -74,6 +75,46 @@ test('müşteri mesajları işletmenin adıyla ve kendi metniyle gider', () => {
   assert.doesNotMatch(renderMessage('approval', { ...v, hizmet: '' }), /Hizmet:/);
   assert.equal(renderMessage('reminder', v, { reminder: '{hasta_adi} {saat} {klinik_adi}' }), 'Emre 14:00 Yılmaz Kuaför');
   for (const m of MESSAGE_TYPES) assert.doesNotMatch(renderMessage(m.key, v), /klinik|seans|hasta|fizyotim|\{/i);
+});
+
+const treatments = [{ id: 'uzun', duration_minutes: 60 }, { id: 'kisa', duration_minutes: 30 }];
+const appt = (time, extra = {}) => ({ id: time, patient_id: 'm1', therapist_id: 'p1', treatment_id: 'uzun', session_date: '2026-12-26', session_time: `${time}:00`, status: 'bekliyor', ...extra });
+
+test('çakışma randevunun süresine göre bulunur', () => {
+  const day = [appt('14:00')];
+  const at = (time, extra) => findConflict(appt(time, { id: 'yeni', patient_id: 'm2', treatment_id: 'kisa', ...extra }), day, treatments);
+  assert.deepEqual([at('14:30').type, at('14:30').from, at('14:30').to], ['staff', '14:00', '15:00']);
+  assert.ok(at('13:45'));
+  assert.equal(at('13:30'), null);
+  assert.equal(at('15:00'), null);
+  assert.ok(at('13:30', { treatment_id: 'uzun' }), 'uzun hizmet sonraki randevuya taşar');
+  assert.ok(at('13:30', { treatment_id: 'silinmis' }), 'süresi bilinmeyen hizmet 60 dk sayılır');
+  assert.equal(at('14:30', { therapist_id: 'p2' }), null);
+  assert.equal(at('14:30', { therapist_id: 'p2', patient_id: 'm1' }).type, 'client');
+  assert.equal(findConflict(appt('14:15', { id: '14:00' }), day, treatments), null, 'kendisiyle çakışmaz');
+  assert.equal(findConflict(appt('14:30', { id: 'x' }), [appt('14:00', { status: 'iptal' })], treatments), null);
+  assert.ok(findConflict(appt('00:00', { id: 'x', session_date: '2026-12-27' }), [appt('23:30')], treatments), 'gece yarısı');
+});
+
+test('toplu eklemede çakışanlar ayrılır', () => {
+  const rows = [appt('14:30', { id: undefined }), appt('16:00', { id: undefined }), appt('16:30', { id: undefined })];
+  const { accepted, skipped } = splitConflicts(rows, [appt('14:00')], treatments);
+  assert.deepEqual([accepted.length, skipped.length], [1, 2]);
+});
+
+test('randevu sitesi boş personeli süreye göre bulur', () => {
+  const range = slotRange(appt('14:30', { treatment_id: 'kisa' }), treatments);
+  assert.deepEqual(freeStaff(range, ['p1', 'p2'], [appt('14:00')], treatments), ['p2']);
+  assert.deepEqual(freeStaff(range, ['p1'], [appt('14:00')], treatments), []);
+  assert.deepEqual(freeStaff(range, ['p1'], [appt('14:00', { therapist_id: null })], treatments), []);
+  assert.deepEqual(freeStaff(range, ['p1', 'p2'], [appt('14:00', { status: 'iptal' })], treatments), ['p1', 'p2']);
+});
+
+test('yer etiketi seçim yapılmasa da doğru yazılır ve okunur', () => {
+  assert.equal(encodeSessionNotes('', undefined), '[Yer: Yerinde]');
+  assert.equal(getSessionLocation({ notes: encodeSessionNotes('not', 'klinik') }), 'klinik');
+  assert.equal(getSessionLocation({ notes: encodeSessionNotes('not', 'evde') }), 'evde');
+  assert.equal(getSessionLocation({ notes: 'x [Yer: undefined]' }), 'klinik');
 });
 
 test('her sektör şablonu eksiksiz', () => {

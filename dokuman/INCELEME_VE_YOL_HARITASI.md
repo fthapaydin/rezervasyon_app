@@ -60,7 +60,7 @@ Kapsam: `rezervasyon_app` (yönetim paneli + backend), `fizyo-booking` (müşter
 
 - **İki haftalık tekrar 3 günde bir oluşuyor:** `server.js:750` → `i * 3` yerine `i * 14` olmalı.
 - **Saat dilimi kayması:** `toISOString().split('T')[0]` UTC+3’te günü kaydırabiliyor (`server.js:758`).
-- **Çakışma kontrolü süreyi dikkate almıyor:** yalnızca aynı başlangıç saatine bakılıyor (`Sessions.jsx:303-330`). 90 dakikalık bir randevu, 30 dakika sonra başlayan randevuyla çakışabiliyor. Veritabanında da kısıt yok.
+- **Çakışma kontrolü süreyi dikkate almıyor:** yalnızca aynı başlangıç saatine bakılıyor (`Sessions.jsx:303-330`). 90 dakikalık bir randevu, 30 dakika sonra başlayan randevuyla çakışabiliyor. Veritabanında da kısıt yok. *(25.12.2026'da düzeltildi, bkz. "Arayüz ve modüler yapı — Durum")*
 - **Hasta kayıtlarında `clinic_id` yok** (`server.js:499`), rezervasyon talepleri de `clinic_id`’siz yazılıyor (`BookingModal.jsx:170`, `PatientPortal.jsx:85`).
 - **supabase-js hataları yutuluyor:** `.catch(() => {})` hatayı yakalamıyor (`server.js:281, 1558, 1569`). `:1567` şemada olmayan `description` kolonuna yazıyor.
 - **Klinik oluşturma 3 kez kopyalanmış** (`server.js:156, 1200, 1488`) ve davranışları farklı (demo dönüşümü hizmet seed etmiyor).
@@ -382,13 +382,20 @@ Dal: üç uygulamada da `arayuz-moduler`.
 - Berber, saha gibi işletmelerde ayar yapılmadan "Evde / Uzaktan" seçeneği çıkıyordu.
 - Müşteriye giden mesajlar her işletmede "Fizyotim Kliniği" adıyla ve klinik diliyle gidiyordu, Ayarlar'daki şablonlar kullanılmıyordu. Artık tek kaynak `shared/messageUtils.js` (panel + backend); işletmenin adı ve kendi metni kullanılır.
 - Makbuz ve rapor PDF'leri sektörün terimlerini kullanır. "Resmi kayıt geçerliliği taşır" ibaresi kaldırıldı, "Mali belge yerine geçmez" yazıldı.
+- Çakışma kontrolü hizmet süresine bakıyor; bitişik randevular serbest, iptaller sayılmıyor. Kural `shared/conflictUtils.js` ve `20261225_01_cakisma.sql` içinde; biri değişirse diğeri de değişmeli. Veritabanı aynı anda gelen iki kaydı da ayırır.
+- Panelden eklenen tek ve tekrarlayan randevular hem doğrudan hem backend üzerinden, yani iki kez yazılıyordu. Artık bir kez yazılıyor.
+- Dolu saatteki talep onaylanınca talep kapanıyor ama takvime yazılamayabiliyordu. Artık önce randevu yazılıyor; saat doluysa talep beklemede kalıyor.
+- Randevu sitesi iptal edilen randevuları dolu, "Fark etmez" seçiliyken tek kişinin doluluğunu herkes için dolu gösteriyordu.
+- Yer seçilmeden kaydedilen randevunun notuna `[Yer: undefined]` yazılıyordu.
 
 **Yayına alırken (elle)**
 1. [ ] Faz 1'deki 01 numaralı migration'dan sonra `20261212_01_moduller.sql` çalıştırılacak.
-2. [ ] Panel ve süper admin hosting ayarlarına `VITE_BOOKING_URL` eklenecek (yoksa `https://randevu.fizyotim.com` kullanılır).
+2. [ ] Ardından `20261225_01_cakisma.sql` çalıştırılacak. Eski kayıtları değiştirmez; önce mükerrer randevu olup olmadığına bakmak iyi olur (iki kez yazma hatasından kalmış olabilir).
+3. [ ] Panel ve süper admin hosting ayarlarına `VITE_BOOKING_URL` eklenecek (yoksa `https://randevu.fizyotim.com` kullanılır).
 
 **Açık kalanlar**
-- Çakışma kontrolü yalnızca aynı başlangıç saatine bakıyor; 60 dakikalık randevunun ortasına ikinci randevu alınabiliyor. Faz 2'de süreyi hesaba katan kontrol gerekli.
+- Bir hizmetin süresi uzatılırsa eski randevular yeniden denetlenmez; süre randevuya değil hizmete yazılı.
+- Randevu sitesi saatleri saat başı gösterir; 30 dakikalık hizmet için buçuklu saat seçilemiyor.
 - KVKK, gizlilik ve sözleşme sayfaları yok; tanıtım sayfasındaki tıklanmayan metinler kaldırıldı.
 - Ürün adı kararı (bkz. 6. Marka): sektör şablonlarında farklı adlar var, genel ad şimdilik "Fizyotim".
 - `npm test` (kök dizin) canlı veritabanında kayıt değiştiriyor; test projesi açılmadan çalıştırılmamalı.

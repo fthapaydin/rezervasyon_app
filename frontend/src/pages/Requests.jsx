@@ -11,6 +11,7 @@ import {
 } from '../lib/sessionLocationUtils';
 import LocationSelector, { LocationBadge } from '../components/common/LocationSelector';
 import { getClinicSectorConfig } from '../lib/sectorUtils';
+import { approveSessionRequest, conflictMessage, isConflictError, DB_CONFLICT_MESSAGE } from '../lib/sessionWrites';
 
 const STATUS_MAP = {
   bekliyor:    { label: 'Bekliyor',    cls: 'bg-amber-50 text-amber-700 border border-amber-200' },
@@ -28,7 +29,7 @@ function formatCreated(d) {
   return new Date(d).toLocaleDateString('tr-TR', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
 }
 
-export default function Requests({ clinic, staff = [], requests = [], refresh }) {
+export default function Requests({ clinic, staff = [], treatments = [], requests = [], refresh }) {
   const { toast } = useToast();
   const sector = getClinicSectorConfig(clinic);
   const [filter, setFilter] = useState('bekliyor');
@@ -60,30 +61,13 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
     const finalNotes = encodeSessionNotes(approveModal.notes, selectedLocation);
 
     try {
-      // 1. Talebi onayla (doğrudan Supabase)
-      const { error: updateErr } = await supabase
-        .from('session_requests')
-        .update({ status: 'onaylandi', therapist_id: therapistId })
-        .eq('id', approveModal.id);
+      const { conflict } = await approveSessionRequest(approveModal, { therapistId, notes: finalNotes, treatments });
+      if (conflict) {
+        toast.warning(conflictMessage(conflict, { sector, staff }), 'Saat dolu');
+        return;
+      }
 
-      if (updateErr) throw updateErr;
-
-      // 2. Takvime seans ekle (clinic_id olmadan — canlı DB'de bu kolon yok)
-      const { error: sessionErr } = await supabase
-        .from('sessions')
-        .insert([{
-          patient_id: approveModal.patient_id,
-          treatment_id: approveModal.treatment_id,
-          therapist_id: therapistId,
-          session_date: approveModal.requested_date,
-          session_time: approveModal.requested_time,
-          notes: finalNotes || null,
-          status: 'bekliyor'
-        }]);
-
-      if (sessionErr) throw sessionErr;
-
-      // 3. WhatsApp bildirim (arka planda, hata yutulur)
+      // WhatsApp bildirim (arka planda, hata yutulur)
       const assignedTherapist = staff.find(s => s.id === therapistId);
       if (approveModal.patient?.phone) {
         axios.post(`${API_URL}/whatsapp/send-template`, {
@@ -103,7 +87,8 @@ export default function Requests({ clinic, staff = [], requests = [], refresh })
       refresh();
     } catch (err) {
       console.error('Onaylama hatası:', err);
-      toast.error(err.message || 'İşlem başarısız oldu.', 'Hata');
+      if (isConflictError(err)) toast.warning(DB_CONFLICT_MESSAGE, 'Saat dolu');
+      else toast.error(err.message || 'İşlem başarısız oldu.', 'Hata');
     } finally {
       setProcessing(null);
     }

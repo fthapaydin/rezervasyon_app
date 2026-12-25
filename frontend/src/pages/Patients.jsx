@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { generateSessionReport, generatePatientSummary } from '../lib/pdfGenerator';
 import { sendWhatsAppReminder } from '../lib/reminder';
+import { conflictMessage, findFreshConflict, isConflictError, DB_CONFLICT_MESSAGE } from '../lib/sessionWrites';
 import { useToast } from '../components/ui/Toast';
 import ConfirmModal from '../components/ui/ConfirmModal';
 import { supabase } from '../lib/supabase';
@@ -447,24 +448,16 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
 
     setCopying(true);
     try {
-      if (copyTherapistId) {
-        const { data: conflicts } = await supabase
-          .from('sessions')
-          .select('id, patient:patients(full_name)')
-          .eq('session_date', copyDate)
-          .eq('session_time', copyTime)
-          .eq('therapist_id', copyTherapistId)
-          .neq('status', 'iptal');
-
-        if (conflicts && conflicts.length > 0) {
-          const conflictingName = conflicts[0]?.patient?.full_name || 'başka bir kayıt';
-          toast.warning(
-            `Seçilen saat dolu (${conflictingName}). Başka bir saat seçin.`,
-            'Çakışma'
-          );
-          setCopying(false);
-          return;
-        }
+      const conflict = await findFreshConflict({
+        patient_id: patient.id,
+        therapist_id: copyTherapistId || null,
+        treatment_id: copyTreatmentId || null,
+        session_date: copyDate,
+        session_time: copyTime
+      }, treatmentList);
+      if (conflict) {
+        toast.warning(conflictMessage(conflict, { sector, staff }), 'Saat dolu');
+        return;
       }
 
       const { error: insertErr } = await supabase
@@ -490,7 +483,8 @@ function PatientDetail({ id, onBack, refresh, allPatients = [], allSessions = []
       if (refresh) refresh();
     } catch (err) {
       console.error('Randevu kopyalama hatası:', err);
-      toast.error(err.message || 'Kopyalanamadı.', 'Hata');
+      if (isConflictError(err)) toast.warning(DB_CONFLICT_MESSAGE, 'Saat dolu');
+      else toast.error(err.message || 'Kopyalanamadı.', 'Hata');
     } finally {
       setCopying(false);
     }

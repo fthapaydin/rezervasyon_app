@@ -25,6 +25,10 @@ const targets = [
     resolve(root, 'frontend/src/lib/scheduleUtils.js'),
     resolve(sibling('fizyo-booking'), 'src/lib/scheduleUtils.js'),
   ] },
+  { from: 'shared/conflictUtils.js', to: [
+    resolve(root, 'frontend/src/lib/conflictUtils.js'),
+    resolve(sibling('fizyo-booking'), 'src/lib/conflictUtils.js'),
+  ] },
   { from: 'shared/sessionLocationUtils.js', to: [
     resolve(root, 'frontend/src/lib/sessionLocationUtils.js'),
     resolve(sibling('fizyo-booking'), 'src/lib/sessionLocationUtils.js'),

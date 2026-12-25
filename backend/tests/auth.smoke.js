@@ -26,6 +26,9 @@ http.createServer((req, res) => {
     if (u.startsWith('/rest/v1/app_credentials')) { if (req.method === 'PATCH') Object.assign(cred, JSON.parse(body)); return res.end('[]'); }
     if (u.startsWith('/rest/v1/clinics')) return res.end(JSON.stringify({ id: C, name: 'B', email: 'b@x.com', password: '[tasindi]', status: 'aktif', working_days: { staff_meta: { s1: { password: 'gizli', allowed_tabs: ['x'] } } } }));
     if (u.startsWith('/rest/v1/patients')) return res.end('[]');
+    // Veritabanındaki çakışma tetikleyicisi her eklemeyi reddediyormuş gibi
+    if (u.startsWith('/rest/v1/sessions') && req.method === 'POST') { res.statusCode = 409; return res.end(JSON.stringify({ code: '23P01', message: 'session_conflict', details: 'staff', hint: null })); }
+    if (u.startsWith('/rest/v1/session_requests')) return res.end(JSON.stringify({ id: 'q1', clinic_id: C, status: 'bekliyor', patient_id: 'p', treatment_id: 't', therapist_id: 's', requested_date: '2026-12-30', requested_time: '14:30' }));
     res.end('null');
   });
 }).listen(59999, async () => {
@@ -61,6 +64,11 @@ http.createServer((req, res) => {
   ok(pr && pr.auth === 'Bearer ' + token, 'backend kiracı sorgusunu kullanıcının token’ıyla yaptı (RLS devrede)');
   r = await call('PUT', '/api/clinics/baska-klinik', { name: 'x' }, token);
   ok(r.status === 403, 'başka kliniği güncelleme → 403');
+  r = await call('POST', '/api/sessions', { patient_id: 'p', treatment_id: 't', therapist_id: 's', session_date: '2026-12-30', session_time: '14:30' }, token);
+  ok(r.status === 409 && /çakışıyor/.test(r.body.error), 'çakışan randevu → 409: ' + r.body?.error);
+  seen.length = 0;
+  r = await call('PUT', '/api/session-requests/q1', { status: 'onaylandi' }, token);
+  ok(r.status === 409 && !seen.some(x => x.m === 'PATCH'), 'saat doluyken onaylanan talep beklemede kalıyor');
   const ther = jwt.sign({ aud: 'authenticated', role: 'authenticated', clinic_id: C, app_role: 'therapist' }, process.env.SUPABASE_JWT_SECRET);
   r = await call('POST', '/api/staff', { full_name: 'x' }, ther);
   ok(r.status === 403, 'terapist personel ekleyemez → 403');

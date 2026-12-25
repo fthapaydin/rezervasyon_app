@@ -107,7 +107,7 @@ export function ToastProvider({ children }) {
     toast: {
       success: (message, title) => addToast({ type: 'success', title, message }),
       error: (message, title) => addToast({ type: 'error', title, message }),
-      warning: (message, title) => addToast({ type: 'warning', title, message }),
+      warning: (message, title, duration) => addToast({ type: 'warning', title, message, duration }),
       info: (message, title) => addToast({ type: 'info', title, message }),
     },
     dismiss,

@@ -82,10 +82,7 @@ export function getSessionLocation(sessionOrNotes) {
   
   if (typeof sessionOrNotes === 'object' && sessionOrNotes?.location_type) {
     const loc = String(sessionOrNotes.location_type).toLowerCase().trim();
-    if (loc === 'evde' || loc === 'home') return 'evde';
-    if (loc === 'uzaktan' || loc === 'online' || loc === 'remote') return 'uzaktan';
-    if (loc === 'klinik' || loc === 'klinikte' || loc === 'clinic') return 'klinik';
-    return loc;
+    return LOCATION_ALIASES[loc] || loc;
   }
 
   const notes = typeof sessionOrNotes === 'string' ? sessionOrNotes : (sessionOrNotes?.notes || '');
@@ -95,9 +92,8 @@ export function getSessionLocation(sessionOrNotes) {
   if (match && match[1]) {
     const val = match[1].trim();
     const low = val.toLowerCase();
-    if (low === 'evde' || low === 'ev' || low === 'home') return 'evde';
-    if (low === 'uzaktan' || low === 'online' || low === 'remote') return 'uzaktan';
-    if (low === 'klinik' || low === 'klinikte' || low === 'clinic') return 'klinik';
+    if (LOCATION_ALIASES[low]) return LOCATION_ALIASES[low];
+    if (low === 'undefined' || low === 'null') return 'klinik'; // yer seçilmeden kaydedilmiş eski kayıtlar
     return low.replace(/[^a-z0-9ğüşıöç]/gi, '-');
   }
   
@@ -115,7 +111,8 @@ export function cleanSessionNotes(notes) {
 /**
  * Kullanıcı notuna seçilen hizmet yeri etiketini ekler.
  */
-export function encodeSessionNotes(userNotes, locationType, label = '') {
+export function encodeSessionNotes(userNotes, location, label = '') {
+  const locationType = location || 'klinik';
   const clean = cleanSessionNotes(userNotes);
   const tagLabel = label || (locationType === 'evde' ? 'Evde' : locationType === 'uzaktan' ? 'Uzaktan' : locationType === 'klinik' ? 'Yerinde' : locationType);
   const tag = `[Yer: ${tagLabel}]`;

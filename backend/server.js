@@ -101,7 +101,11 @@ function safeCompare(a, b) {
 // Kiracı kimliği yalnızca doğrulanmış token'dan gelir (x-clinic-id başlığı artık dikkate alınmaz)
 const getClinicId = (req) => req.auth?.clinic_id || null;
 
-const sendError = (res, err) => res.status(err.status || 500).json({ error: err.message });
+const sendError = (res, err) => {
+  // sessions_no_overlap (20261225_01_cakisma.sql) üst üste binen randevuyu reddetti
+  if (err.code === '23P01') return res.status(409).json({ error: 'Bu saat dolu: başka bir randevuyla çakışıyor.' });
+  return res.status(err.status || 500).json({ error: err.message });
+};
 
 // Superadmin yetkilendirme: Supabase JWT (app_role=superadmin) veya sunucu anahtarı
 const verifySuperAdmin = async (req, res, next) => {
@@ -840,10 +844,32 @@ app.post('/api/session-requests', requireAuth, async (req, res) => {
 
 app.put('/api/session-requests/:id', requireAuth, async (req, res) => {
   const { status, rejection_reason, therapist_id } = req.body;
+  let createdSessionId = null;
 
   try {
     const updateData = { status, rejection_reason: rejection_reason || null };
     if (therapist_id !== undefined) updateData.therapist_id = therapist_id;
+
+    // Onayda önce randevu yazılır: saat doluysa talep beklemede kalır, kaybolmaz
+    if (status === 'onaylandi') {
+      const { data: request, error: readErr } = await req.db
+        .from('session_requests').select('*').eq('id', req.params.id).single();
+      if (readErr) throw readErr;
+      if (request.status !== 'onaylandi') {
+        const { data: created, error: sessionErr } = await req.db.from('sessions').insert([{
+          clinic_id: request.clinic_id,
+          patient_id: request.patient_id,
+          treatment_id: request.treatment_id,
+          therapist_id: (therapist_id !== undefined ? therapist_id : request.therapist_id) || null,
+          session_date: request.requested_date,
+          session_time: request.requested_time,
+          notes: request.notes,
+          status: 'bekliyor'
+        }]).select('id').single();
+        if (sessionErr) throw sessionErr;
+        createdSessionId = created.id;
+      }
+    }
 
     const { data: updatedReq, error: updateErr } = await req.db
       .from('session_requests')
@@ -853,23 +879,10 @@ app.put('/api/session-requests/:id', requireAuth, async (req, res) => {
       .single();
     if (updateErr) throw updateErr;
 
-    // Onaylandıysa sessions tablosuna da ekle
-    if (status === 'onaylandi') {
-      const { error: sessionErr } = await req.db.from('sessions').insert([{
-        clinic_id: updatedReq.clinic_id,
-        patient_id: updatedReq.patient_id,
-        treatment_id: updatedReq.treatment_id,
-        therapist_id: updatedReq.therapist_id || null,
-        session_date: updatedReq.requested_date,
-        session_time: updatedReq.requested_time,
-        notes: updatedReq.notes,
-        status: 'bekliyor'
-      }]);
-      if (sessionErr) throw sessionErr;
-    }
-
     res.json(updatedReq);
   } catch (err) {
+    // Yalnızca talep güncellenemediyse yazılan randevu geri alınır
+    if (createdSessionId) await req.db.from('sessions').delete().eq('id', createdSessionId);
     sendError(res, err);
   }
 });
